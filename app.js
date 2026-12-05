@@ -691,7 +691,7 @@ function settings() {
   <div class="small mut">Accedendo, i viaggi si sincronizzano tra i vostri dispositivi. Il backup salva comunque tutto in un file, allegati compresi.</div>
   ${typeof Sync !== 'undefined' && Sync.me ? `<div class="card pad between" style="gap:10px"><span style="font-size:14px">${svg('cloud', 18)} Sincronizzato come<br><b style="overflow-wrap:anywhere">${esc(Sync.me.email)}</b></span><button class="chip" onclick="SyncUI.logout()">Esci</button></div>` : `<button class="btn" onclick="A.login()">Accedi e sincronizza</button>`}
   <button class="btn ghost" onclick="A.exportData()">Scarica backup</button>
-  <label class="btn ghost" style="display:flex;align-items:center;justify-content:center;position:relative">Carica backup o file di import<input type="file" accept="application/json,.json" style="position:absolute;inset:0;opacity:0" onchange="A.importData(this)"></label>
+  <label class="btn ghost" style="display:flex;align-items:center;justify-content:center;position:relative">Carica backup o file di import<input type="file" style="position:absolute;inset:0;opacity:0" onchange="A.importData(this)"></label>
   <button class="btn ghost" onclick="A.addDemo()">Aggiungi viaggio di esempio</button>
   <div class="field"><label for="f_gkey">Chiave Google Maps</label>
     <div class="row"><input id="f_gkey" class="inp" value="${esc(gkey())}" placeholder="Incolla qui la chiave AIza…" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="chip" style="height:48px" onclick="A.saveKey()">Salva</button></div>
