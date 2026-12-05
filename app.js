@@ -373,7 +373,7 @@ function vDay(t) {
     return `<button class="daybtn ${x === day ? 'on' : ''} ${x < d && x !== day ? 'past' : ''}" onclick="A.day('${x}')"><small>${GG[X.getDay()].toUpperCase()}</small><b>${X.getDate()}</b></button>`; }).join('')}</div>
   ${stays ? `<div class="col" style="gap:6px;margin-top:8px">${stays}</div>` : ''}
   <div class="qrow"><button class="qadd" onclick="A.noteForm(null,'${day}')">${svg('plus', 18, 2.4)} Appunto veloce</button>
-  ${route ? `<a class="qroute" href="${esc(route.url)}" target="_blank" rel="noopener">${svg('pin', 18)} ${route.saved ? 'Itinerario' : 'Percorso'}</a>${route.edit ? `<button class="qroute-ed" aria-label="Modifica il link dell'itinerario" onclick="${route.edit}">${svg('edit', 16)}</button>` : ''}` : ''}</div>`,
+  ${route ? `<button class="qroute" data-url="${esc(route.url)}" data-edit="${route.edit ? esc(route.edit) : ''}" onclick="A.routeTap(this)" ontouchstart="A.routeHold(this)" ontouchend="A.routeRel()" ontouchmove="A.routeRel()" oncontextmenu="return false">${svg('pin', 18)} ${route.saved ? 'Itinerario' : 'Percorso'}</button>` : ''}</div>`,
   scroll: `${notes.length || unt ? `<div class="col" style="gap:6px;padding-top:8px">${notes.map(noteRow).join('')}${unt}</div>` : ''}
   ${!timed.length && !tnotes.length && !notes.length && !untimed.length ? `<div class="dayempty">Niente in programma per questo giorno.<br>Tocca <b>+</b> per aggiungere una prenotazione o <b>Appunto veloce</b> per segnarti un'idea.</div>` : ''}
   <div class="timeline" style="margin-top:8px">${hours}${evs}${nevs}${now}</div><div style="height:24px"></div>
@@ -805,6 +805,10 @@ window.A = {
     if (!confirm(shared ? 'Toglierti da questo viaggio? Per gli altri partecipanti resta com\'è.' : 'Eliminare tutto il viaggio? Non si può annullare.')) return;
     if (typeof cloudDelete === 'function') cloudDelete(t); db.trips = db.trips.filter((x) => x.id !== id); save(); closeSheet(); go('home'); },
   login: () => loginForm(),
+  routeHold: (el) => { clearTimeout(ui.rh); ui.rhDone = false; if (!el.dataset.edit) return;
+    ui.rh = setTimeout(() => { ui.rhDone = true; if (navigator.vibrate) navigator.vibrate(10); new Function(el.dataset.edit)(); }, 550); },
+  routeRel: () => clearTimeout(ui.rh),
+  routeTap: (el) => { if (ui.rhDone) { ui.rhDone = false; return; } window.open(el.dataset.url, '_blank', 'noopener'); },
   importText: () => importText((document.getElementById('f_imp') || {}).value || ''),
   memAdd: () => { const v = val('f_mem').toLowerCase(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return toast('Scrivi un\'email valida');
     if (!draftMembers.includes(v)) draftMembers.push(v); $('#memWrap').innerHTML = membersBox(); toast('Aggiunto: salva il viaggio per condividerlo'); },

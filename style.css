@@ -232,5 +232,5 @@ body.fixedview .qadd { min-height: 40px; }
 /* riga Appunto veloce + Itinerario */
 .qrow { display: flex; gap: 8px; margin-top: 10px; }
 .qrow .qadd { margin-top: 0; flex: 1; }
-.qroute { flex-shrink: 0; display: flex; align-items: center; gap: 6px; padding: 0 14px; min-height: 44px; border-radius: 12px; background: var(--ink); color: var(--paper); font-weight: 700; font-size: 15px; text-decoration: none; }
+.qroute { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; border: none; flex-shrink: 0; display: flex; align-items: center; gap: 6px; padding: 0 14px; min-height: 44px; border-radius: 12px; background: var(--ink); color: var(--paper); font-weight: 700; font-size: 15px; text-decoration: none; }
 .qroute-ed { flex-shrink: 0; width: 44px; min-height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--mut); display: flex; align-items: center; justify-content: center; }
