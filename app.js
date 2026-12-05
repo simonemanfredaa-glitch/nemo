@@ -311,9 +311,12 @@ function dayEntries(t, date) {
   timed.sort((a, b) => a.time.localeCompare(b.time));
   return { timed, untimed };
 }
+const shortUrls = (txt) => esc(txt).replace(/https?:\/\/([^\s/]+)[^\s]*/g, (m, host) => `🔗 ${host.replace(/^www\./, '')}`);
 function noteRow(n) {
-  return `<button class="qnote" onclick="A.noteForm('${n.id}')"><span class="qn-dot"></span><span class="grow" style="text-align:left">${esc(n.text)}</span><span class="small nw" style="font-weight:700">Completa ›</span></button>`;
+  return `<button class="qnote" onclick="A.noteForm('${n.id}')"><span class="qn-dot"></span><span class="qn-txt">${shortUrls(n.text)}</span><span class="qn-go">Completa ›</span></button>`;
 }
+// il calendario parte alle 7, o prima se c'è qualcosa più presto
+const calStart = (mins, step) => { const m = Math.min(7 * 60, ...mins.filter((x) => x >= 0)); const h = Math.floor(m / 60); return step === 2 ? h - (h % 2) : h; };
 function vDay(t) {
   const d = today();
   if (!ui.day || ui.day < t.start || ui.day > t.end) ui.day = d >= t.start && d <= t.end ? d : t.start;
@@ -324,7 +327,7 @@ function vDay(t) {
   const { timed, untimed } = dayEntries(t, day);
   const notes = (t.notes || []).filter((x) => x.date === day && !x.time);
   const tnotes = (t.notes || []).filter((x) => x.date === day && x.time);
-  const H0 = 7, H1 = 24, PX = 40, y = (m) => ((m - H0 * 60) / 60) * PX;
+  const H0 = calStart([...timed.map((e) => tmin(e.time)), ...tnotes.map((x) => tmin(x.time))]), H1 = 24, PX = 40, y = (m) => ((m - H0 * 60) / 60) * PX;
   const hours = Array.from({ length: H1 - H0 }, (_, i) => `<div class="hour" style="height:${PX}px"><span style="display:inline-block;padding-top:3px">${pad(H0 + i)}:00</span></div>`).join('');
   const nm = nowMin(), isToday = day === d;
   let curId = null, nextId = null;
@@ -338,7 +341,7 @@ function vDay(t) {
     const st = e.paid ? '<i class="ev-ok">✓</i>' : '';
     return `<button class="ev" ${e.id === targetId ? 'data-target="1"' : ''} style="top:${y(a)}px;height:${Math.max(y(b) - y(a), 34)}px;background:${CATS[e.cat].bg};border-left-color:${CATS[e.cat].s}${stx}${isToday && b <= nm ? ';opacity:.6' : ''}${extra}" onclick="A.openEntry('${e.kind}','${e.id}')"><b>${esc(e.title)}</b>${st}<span>${e.time}${e.endTime ? '–' + e.endTime : ''}</span>${tag}</button>`; }).join('');
   const nevs = tnotes.map((n) => { const a = tmin(n.time);
-    return `<button class="ev qn-ev" style="top:${y(a)}px;height:34px" onclick="A.noteForm('${n.id}')"><b>${esc(n.text)}</b><span>${n.time}</span></button>`; }).join('');
+    return `<button class="ev qn-ev" style="top:${y(a)}px;height:34px" onclick="A.noteForm('${n.id}')"><b>${shortUrls(n.text)}</b><span>${n.time}</span></button>`; }).join('');
   const now = isToday && nm >= H0 * 60 ? `<div class="nowline" style="top:${y(nm)}px"></div>` : '';
   const stays = staysOn(t, day).map((st) => { const last = addDays(day, 1) === st.endDate;
     return `<div class="band" role="button" style="cursor:pointer" onclick="A.entryForm('${st.id}')"><b>${esc(st.title)}${st.status === 'pagato' ? ' <span style="color:var(--ok)">✓</span>' : st.status === 'da prenotare' ? ' <span class="wavy small">da prenotare</span>' : ''}</b><span>${last ? 'ultima notte · check-out domani' : 'notte ' + (diffDays(st.date, day) + 1) + ' di ' + diffDays(st.date, st.endDate || addDays(st.date, 1))}</span></div>`; }).join('');
@@ -360,7 +363,7 @@ function vPeriod(t) {
   if (addDays(ui.pStart, N - 1) > t.end) ui.pStart = addDays(t.end, -(N - 1));
   const days = Array.from({ length: N }, (_, i) => addDays(ui.pStart, i));
   const TC = 30, cols = `${TC}px repeat(${N},minmax(0,1fr))`;
-  const H0 = 7, H1 = 24, PX = 26, y = (m) => ((m - H0 * 60) / 60) * PX;
+  const H0 = calStart(days.flatMap((x) => [...dayEntries(t, x).timed.map((e) => tmin(e.time)), ...(t.notes || []).filter((n) => n.date === x && n.time).map((n) => tmin(n.time))]), 2), H1 = 24, PX = 26, y = (m) => ((m - H0 * 60) / 60) * PX;
   const left = (i) => `calc(${TC}px + (100% - ${TC}px) * ${i} / ${N} + 1px)`, w = `calc((100% - ${TC}px) / ${N} - 2px)`;
   const headH = days.map((x) => { const X = parse(x), on = x === d;
     return `<button onclick="A.day('${x}',true)" style="height:44px;border:none;border-radius:8px;background:${on ? 'var(--ink)' : 'transparent'};color:${on ? 'var(--paper)' : x < d ? 'var(--mut)' : 'var(--ink)'};display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0"><span style="font-size:11px">${GG[X.getDay()].toUpperCase()}</span><b style="font-size:17px;line-height:1.1">${X.getDate()}</b></button>`; }).join('');
@@ -372,10 +375,11 @@ function vPeriod(t) {
   const lines = Array.from({ length: (H1 - H0) / 2 + 1 }, (_, k) => H0 + k * 2).map((h) => `<div style="position:absolute;left:0;right:0;top:${y(h * 60)}px;border-top:1px solid var(--line)"><span style="position:absolute;top:1px;font-size:10px;color:var(--mut)">${pad(h)}</span></div>`).join('');
   const evs = days.map((x, i) => dayEntries(t, x).timed.map((e) => { const a = tmin(e.time), b = Math.max(tmin(e.endTime) || a + 60, a + 30);
     const stx = e.todo ? `;border:1.5px dashed ${CATS[e.cat].s};border-left:3px solid ${CATS[e.cat].s}` : e.paid ? `;box-shadow:inset 0 0 0 1.5px ${CATS[e.cat].s}` : '';
-    return `<div class="pcol-ev" onclick="A.openEntry('${e.kind}','${e.id}')" style="top:${y(a)}px;height:${Math.max(y(b) - y(a), 30)}px;left:${left(i)};width:${w};background:${CATS[e.cat].bg};border-left-color:${CATS[e.cat].s}${stx}${x < d ? ';opacity:.6' : ''}"><b>${esc(e.title)}</b><div style="color:#3E4658">${e.time}${e.paid ? ' <span style="color:var(--ok);font-weight:700">✓</span>' : ''}</div></div>`; }).join('')).join('');
-  const nev = days.map((x, i) => (t.notes || []).filter((n) => n.date === x && n.time).map((n) => `<div class="pcol-ev" onclick="A.noteForm('${n.id}')" style="top:${y(tmin(n.time))}px;height:30px;left:${left(i)};width:${w};background:#FBEBC0;border-left-color:var(--hl)"><b>${esc(n.text)}</b><div>${n.time}</div></div>`).join('')).join('');
+    const hh = Math.max(y(b) - y(a), 30), ln = Math.max(1, Math.floor((hh - 19) / 13));
+    return `<div class="pcol-ev" onclick="A.openEntry('${e.kind}','${e.id}')" style="top:${y(a)}px;height:${hh}px;left:${left(i)};width:${w};background:${CATS[e.cat].bg};border-left-color:${CATS[e.cat].s}${stx}${x < d ? ';opacity:.6' : ''}"><b style="-webkit-line-clamp:${ln}">${esc(e.title)}</b><div class="pt">${e.time}${e.paid ? ' <span style="color:var(--ok);font-weight:700">✓</span>' : ''}</div></div>`; }).join('')).join('');
+  const nev = days.map((x, i) => (t.notes || []).filter((n) => n.date === x && n.time).map((n) => `<div class="pcol-ev" onclick="A.noteForm('${n.id}')" style="top:${y(tmin(n.time))}px;height:30px;left:${left(i)};width:${w};background:#FBEBC0;border-left-color:var(--hl)"><b style="-webkit-line-clamp:1">${shortUrls(n.text)}</b><div class="pt">${n.time}</div></div>`).join('')).join('');
   const nm = nowMin(), ti = days.indexOf(d);
-  const now = ti >= 0 && nm >= H0 * 60 ? `<div style="position:absolute;top:${y(nm)}px;height:2px;left:${left(ti)};width:${w};background:var(--terra);z-index:2"></div>` : '';
+  const now = ti >= 0 && nm >= H0 * 60 ? `<div style="position:absolute;top:${y(nm)}px;height:2px;left:${left(ti)};width:${w};background:var(--terra);z-index:8;pointer-events:none"></div>` : '';
   const canPrev = ui.pStart > t.start, canNext = addDays(ui.pStart, N - 1) < t.end;
   return `<div class="between" style="margin-top:6px"><button class="iconbtn" aria-label="Giorni precedenti" ${canPrev ? '' : 'disabled style="opacity:.3"'} onclick="A.shift(-${N})">${svg('left')}</button>
     <b style="font-size:14px">${fmtDay(days[0])} – ${fmtDay(days[N - 1])}</b>

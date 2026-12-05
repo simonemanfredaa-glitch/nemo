@@ -216,3 +216,12 @@ body.fixedview .qadd { min-height: 40px; }
 .syncbar { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 14px; padding: 12px 14px; border-radius: 16px; border: 1px solid var(--line); background: var(--card); text-align: left; font-size: 15px; color: var(--ink); }
 .syncbar > span { flex: 1; line-height: 1.3; }
 .syncbar.warn { border-color: var(--terra); }
+/* linea dell'ora sopra a tutto; schede e appunti più ordinati */
+.nowline { z-index: 8 !important; pointer-events: none; }
+.pcol-ev { display: flex; flex-direction: column; gap: 1px; }
+.pcol-ev b { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; line-height: 13px; font-size: 11px; }
+.pcol-ev .pt { color: #3E4658; font-size: 10.5px; line-height: 13px; white-space: nowrap; overflow: hidden; }
+.qnote { min-height: 46px; padding: 10px 14px; align-items: center; }
+.qn-txt { flex: 1; min-width: 0; text-align: left; overflow-wrap: anywhere; line-height: 1.3; }
+.qn-go { flex-shrink: 0; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.qn-dot { flex-shrink: 0; }
