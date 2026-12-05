@@ -232,7 +232,8 @@ function syncBanner() {
 // avvio: carica Firebase in background (se offline, l'app funziona comunque con i dati del telefono)
 Sync.state = 'loading';
 fbLoad().catch(() => { Sync.state = 'off'; });
-window.addEventListener('online', schedulePush);
+window.addEventListener('online', () => { if (Sync.fb) schedulePush(); else fbLoad().catch(() => { Sync.state = 'off'; }); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Sync.fb && Sync.me) schedulePush(); });
 
 Object.assign(window, { Sync, SyncUI, syncBanner, schedulePush, cloudDelete, loginForm });
 })();
