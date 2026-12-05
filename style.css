@@ -212,3 +212,7 @@ body.fixedview .qadd { min-height: 40px; }
   .sheet > .panel { max-width: 680px; border-radius: 22px 22px 0 0; }
   .gearbtn { bottom: calc(12px + var(--safe-b)); }
 }
+/* sincronizzazione */
+.syncbar { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 14px; padding: 12px 14px; border-radius: 16px; border: 1px solid var(--line); background: var(--card); text-align: left; font-size: 15px; color: var(--ink); }
+.syncbar > span { flex: 1; line-height: 1.3; }
+.syncbar.warn { border-color: var(--terra); }

@@ -35,7 +35,7 @@ const FIELDS = {
 };
 
 const ICONS = {
-  plus: '<path d="M12 5v14M5 12h14"/>', up: '<path d="M12 19V5M6 11l6-6 6 6"/>', down: '<path d="M12 5v14M6 13l6 6 6-6"/>', gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>', back: '<path d="M15 6l-6 6 6 6"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>', cloud: '<path d="M7 18h10a4 4 0 0 0 .6-7.96A6 6 0 0 0 6.1 9.2 4.4 4.4 0 0 0 7 18z"/>', send: '<path d="M4 12l16-8-6 16-2.5-6.5L4 12z"/>', up: '<path d="M12 19V5M6 11l6-6 6 6"/>', down: '<path d="M12 5v14M6 13l6 6 6-6"/>', gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>', back: '<path d="M15 6l-6 6 6 6"/>',
   cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
   card: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/>',
   pin: '<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
@@ -159,7 +159,7 @@ function load() {
   db.trips.forEach(migrate); db.v = 3; save();
 }
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(db)); return true; }
+  try { localStorage.setItem(KEY, JSON.stringify(db)); if (typeof schedulePush === 'function' && Sync.me) schedulePush(); return true; }
   catch (e) { toast('Memoria del telefono piena: togli qualche allegato'); return false; }
 }
 const trip = (id) => db.trips.find((t) => t.id === id);
@@ -261,7 +261,7 @@ function vHome() {
   const ts = db.trips.slice().sort((a, b) => a.start.localeCompare(b.start));
   const cur = ts.filter((t) => phase(t) === 'corso'), fut = ts.filter((t) => phase(t) === 'futuro'), past = ts.filter((t) => phase(t) === 'passato').reverse();
   let h = `<div class="top"><span class="brand">NEMO</span>${plusBtn('A.tripForm()', 'Nuovo viaggio')}</div>
-  <h1 style="margin-top:6px;font-size:32px">I nostri <span class="hl">viaggi</span></h1>`;
+  <h1 style="margin-top:6px;font-size:32px">I nostri <span class="hl">viaggi</span></h1>${typeof syncBanner === 'function' ? syncBanner() : ''}`;
   if (cur.length) h += `<div class="sec"><div class="lab">In corso</div>${cur.map(cardNow).join('')}</div>`;
   if (fut.length) h += `<div class="sec"><div class="lab">In arrivo</div>${fut.map(cardFut).join('')}</div>`;
   if (past.length) h += `<div class="sec"><div class="lab">Passati</div><div class="card list">${past.map((t) =>
@@ -492,7 +492,7 @@ function sheet(html) { const s = $('#sheet'); s.innerHTML = `<div class="panel" 
   s.onclick = (e) => { if (e.target === s) closeSheet(); }; }
 function closeSheet() { const s = $('#sheet'); s.hidden = true; s.innerHTML = ''; document.body.classList.remove('lock'); }
 const val = (id) => { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
-const sheetHead = (title, saveFn) => `<div class="between"><button onclick="A.close()" style="background:none;border:none;color:var(--mut);min-height:44px;font-size:15px">Annulla</button><b class="serif" style="font-size:18px">${title}</b><button onclick="${saveFn}" style="background:none;border:none;color:var(--terra);font-weight:700;min-height:44px;font-size:15px">Salva</button></div>`;
+const sheetHead = (title, saveFn) => `<div class="between"><button onclick="A.close()" style="background:none;border:none;color:var(--mut);min-height:44px;font-size:15px">${saveFn ? 'Annulla' : 'Chiudi'}</button><b class="serif" style="font-size:18px">${title}</b>${saveFn ? `<button onclick="${saveFn}" style="background:none;border:none;color:var(--terra);font-weight:700;min-height:44px;font-size:15px">Salva</button>` : '<span style="width:52px"></span>'}</div>`;
 const segH = (name, opts, cur) => `<div class="seg" data-seg="${name}" style="flex-wrap:wrap">${opts.map(([v, l]) => `<button type="button" class="${v === cur ? 'on' : ''}" data-v="${esc(v)}" onclick="A.seg(this)">${l}</button>`).join('')}</div>`;
 const segVal = (name) => { const b = document.querySelector(`[data-seg="${name}"] .on`); return b ? b.dataset.v : ''; };
 const multiH = (name, opts, sel) => `<div class="seg" data-multi="${name}" style="flex-wrap:wrap">${opts.map((v) => `<button type="button" class="${sel.includes(v) ? 'on' : ''}" data-v="${esc(v)}" onclick="A.tog(this)">${esc(v)}</button>`).join('')}</div>`;
@@ -504,16 +504,25 @@ const thumbsHtml = (files) => (files || []).map((f, i) => `<span class="thumbw">
 let draftFiles = [];
 
 // --- Nuovo / modifica viaggio con partecipanti
-let draftPeople = [];
+let draftPeople = [], draftMembers = [];
+function membersBox() {
+  const me = typeof Sync !== 'undefined' && Sync.me;
+  if (!me) return `<div class="field"><label>Condividi il viaggio</label><button type="button" class="btn ghost" style="height:46px;font-size:15px" onclick="A.close();A.login()">Accedi per condividerlo</button></div>`;
+  return `<div class="field"><label>Condiviso con · possono vederlo e modificarlo</label><div id="memBox" class="col" style="gap:6px">${draftMembers.map((m, i) => `<div class="between card" style="padding:8px 8px 8px 14px"><span style="font-size:15px;overflow-wrap:anywhere">${esc(m)}${m === me.email ? ' <span class="small mut">(tu)</span>' : ''}</span>${m !== me.email ? `<button type="button" class="iconbtn" aria-label="Togli ${esc(m)}" onclick="A.memDel(${i})" style="color:var(--mut)">${svg('x', 18)}</button>` : ''}</div>`).join('')}</div>
+    <div class="row"><input id="f_mem" class="inp" type="email" placeholder="Email Google di chi viaggia con te" autocapitalize="off" autocomplete="off"><button type="button" class="chip" style="height:48px" onclick="A.memAdd()">Aggiungi</button></div>
+    ${draftMembers.length > 1 ? `<button type="button" class="chip" style="align-self:flex-start" onclick="A.invite()">${svg('send', 16)} Manda l'invito</button>` : ''}</div>`;
+}
 function tripForm(id) {
   const t = id ? trip(id) : null; const s = t ? t.start : today(), e = t ? t.end : addDays(today(), 3);
   const lastPeople = db.trips.length ? db.trips[db.trips.length - 1].people : DEFAULT_PEOPLE;
   draftPeople = (t ? t.people : lastPeople).slice();
+  const me = typeof Sync !== 'undefined' && Sync.me; draftMembers = [...new Set([...(me ? [me.email] : []), ...((t && t.members) || [])])];
   sheet(`${sheetHead(t ? 'Modifica viaggio' : 'Nuovo viaggio', `A.saveTrip('${id || ''}')`)}
   <div class="field"><label for="f_name">Destinazione</label><input id="f_name" class="inp" value="${esc(t ? t.name + (t.emoji ? ' ' + t.emoji : '') : '')}" placeholder="Es. Londra ✈️ (le emoji puoi scriverle qui)"></div>
   <div class="grid2"><div class="field"><label for="f_s">Partenza</label><input id="f_s" type="date" class="inp" value="${s}"></div><div class="field"><label for="f_e">Ritorno</label><input id="f_e" type="date" class="inp" value="${e}"></div></div>
   <div class="field"><label>Partecipanti · le spese si dividono tra loro</label><div id="pplBox" class="col" style="gap:8px">${pplRows()}</div>
     <button type="button" class="chip" style="align-self:flex-start;margin-top:4px" onclick="A.pplAdd()">+ Aggiungi persona</button></div>
+  <div id="memWrap">${membersBox()}</div>
   ${t ? `<button class="btn ghost" onclick="A.close();A.tab('spese');A.budgetForm()">Budget</button><button class="btn danger" onclick="A.delTrip('${t.id}')">Elimina viaggio</button>` : ''}`);
 }
 function pplRows() { return draftPeople.map((p, i) => `<div class="row"><input class="inp" value="${esc(p)}" placeholder="Nome" oninput="A.pplSet(${i},this.value)">${draftPeople.length > 1 ? `<button type="button" class="iconbtn" aria-label="Rimuovi persona" onclick="A.pplDel(${i})" style="color:var(--mut)">${svg('x', 18)}</button>` : ''}</div>`).join(''); }
@@ -523,10 +532,11 @@ function saveTrip(id) {
   if (!name || !s || !e) return toast('Servono destinazione e date');
   if (e < s) return toast('Il ritorno è prima della partenza');
   if (!people.length) return toast('Serve almeno un partecipante');
-  if (id) { const t = trip(id); const old = t.people; Object.assign(t, { name, emoji: '', start: s, end: e, people });
+  const me = typeof Sync !== 'undefined' && Sync.me, members = me ? [...new Set([me.email, ...draftMembers])] : undefined;
+  if (id) { const t = trip(id); const old = t.people; Object.assign(t, { name, emoji: '', start: s, end: e, people }); if (me) { t.members = members; t.cloud = true; }
     t.items.forEach((i) => { if (!people.includes(i.paidBy)) i.paidBy = people[old.indexOf(i.paidBy)] || people[0];
       if (i.split !== 'all') { i.split = i.split.map((p) => people.includes(p) ? p : people[old.indexOf(p)]).filter(Boolean); if (!i.split.length) i.split = 'all'; } }); }
-  else { const t = migrate({ id: uid(), name, start: s, end: e, people, budget: {}, items: [], todos: [], notes: [] }); db.trips.push(t); ui.tripId = t.id; }
+  else { const t = migrate({ id: uid(), name, start: s, end: e, people, budget: {}, items: [], todos: [], notes: [] }); if (me) { t.members = members; t.cloud = true; } db.trips.push(t); ui.tripId = t.id; }
   save(); closeSheet(); if (!id) go('trip', { tab: 'viaggio', mode: 'giorno', day: null, pStart: null }); else render();
 }
 
@@ -678,7 +688,8 @@ function saveBudget() { const t = trip(ui.tripId); t.budget = {}; CAT_NAMES.forE
 // --- Backup
 function settings() {
   sheet(`<div class="between"><b class="serif" style="font-size:18px">Backup e impostazioni</b><button onclick="A.close()" style="background:none;border:none;color:var(--terra);font-weight:700;min-height:44px">Chiudi</button></div>
-  <div class="small mut">Per ora i dati stanno solo su questo telefono. Con il backup puoi salvarli in un file (per esempio su Drive o iCloud) e caricarli su un altro telefono.</div>
+  <div class="small mut">Accedendo, i viaggi si sincronizzano tra i vostri dispositivi. Il backup salva comunque tutto in un file, allegati compresi.</div>
+  ${typeof Sync !== 'undefined' && Sync.me ? `<div class="card pad between" style="gap:10px"><span style="font-size:14px">${svg('cloud', 18)} Sincronizzato come<br><b style="overflow-wrap:anywhere">${esc(Sync.me.email)}</b></span><button class="chip" onclick="SyncUI.logout()">Esci</button></div>` : `<button class="btn" onclick="A.login()">Accedi e sincronizza</button>`}
   <button class="btn ghost" onclick="A.exportData()">Scarica backup</button>
   <label class="btn ghost" style="display:flex;align-items:center;justify-content:center;position:relative">Carica backup o file di import<input type="file" accept="application/json,.json" style="position:absolute;inset:0;opacity:0" onchange="A.importData(this)"></label>
   <button class="btn ghost" onclick="A.addDemo()">Aggiungi viaggio di esempio</button>
@@ -753,7 +764,16 @@ window.A = {
   openEntry: (kind, id) => (kind === 'item' ? entryForm(id) : todoForm(id)),
   delEntry: (id) => { if (!confirm('Eliminare questa voce?')) return; const t = trip(ui.tripId); t.items = t.items.filter((x) => x.id !== id); save(); closeSheet(); render(); },
   delNote: (id) => { const t = trip(ui.tripId); t.notes = t.notes.filter((x) => x.id !== id); save(); closeSheet(); render(); },
-  delTrip: (id) => { if (!confirm('Eliminare tutto il viaggio? Non si può annullare.')) return; db.trips = db.trips.filter((x) => x.id !== id); save(); closeSheet(); go('home'); },
+  delTrip: (id) => { const t = trip(id), shared = t.members && t.members.length > 1;
+    if (!confirm(shared ? 'Toglierti da questo viaggio? Per gli altri partecipanti resta com\'è.' : 'Eliminare tutto il viaggio? Non si può annullare.')) return;
+    if (typeof cloudDelete === 'function') cloudDelete(t); db.trips = db.trips.filter((x) => x.id !== id); save(); closeSheet(); go('home'); },
+  login: () => loginForm(),
+  memAdd: () => { const v = val('f_mem').toLowerCase(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return toast('Scrivi un\'email valida');
+    if (!draftMembers.includes(v)) draftMembers.push(v); $('#memWrap').innerHTML = membersBox(); toast('Aggiunto: salva il viaggio per condividerlo'); },
+  memDel: (i) => { draftMembers.splice(i, 1); $('#memWrap').innerHTML = membersBox(); },
+  invite: () => { const name = val('f_name') || 'il nostro viaggio', url = location.origin + location.pathname;
+    const text = `Ti ho aggiunto a "${name}" su NEMO. Apri ${url} ed entra con il tuo account Google (la stessa email a cui ti ho invitato). Su iPhone: Condividi → Aggiungi alla schermata Home.`;
+    if (navigator.share) navigator.share({ title: 'NEMO', text }).catch(() => {}); else { navigator.clipboard && navigator.clipboard.writeText(text); toast('Invito copiato'); } },
   budToggle: (o) => { ui.budOpen = o; },
   aiAsk: async (q) => {
     const t = trip(ui.tripId), cfg = aiCfg(); q = (q || val('aiq')).trim(); if (!q || aiBusy || !t) return;
@@ -796,6 +816,7 @@ window.A = {
   addDemo: () => { db.trips.push(migrate(demoTrip())); save(); closeSheet(); go('home'); },
 };
 
+window.NEMO = { get db() { return db; }, trip, migrate, render: () => render(), closeSheet, sheet, sheetHead, val, esc, svg, toast, go, KEY, settings: () => settings() };
 load(); render();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

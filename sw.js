@@ -1,6 +1,6 @@
 // NEMO — service worker: tiene l'app disponibile anche senza rete
-const CACHE = 'nemo-v13';
-const FILES = ['./', './index.html', './style.css', './app.js', './manifest.webmanifest',
+const CACHE = 'nemo-v14';
+const FILES = ['./', './index.html', './style.css', './app.js', './sync.js', './manifest.webmanifest',
   './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
@@ -15,7 +15,7 @@ self.addEventListener('activate', (e) => {
 
 // Rete prima (così gli aggiornamenti arrivano subito), cache se offline
 self.addEventListener('fetch', (e) => {
-  if (e.request.method !== 'GET') return;
+  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
   e.respondWith(
     fetch(e.request).then((res) => {
       const copy = res.clone();
