@@ -692,6 +692,9 @@ function settings() {
   ${typeof Sync !== 'undefined' && Sync.me ? `<div class="card pad between" style="gap:10px"><span style="font-size:14px">${svg('cloud', 18)} Sincronizzato come<br><b style="overflow-wrap:anywhere">${esc(Sync.me.email)}</b></span><button class="chip" onclick="SyncUI.logout()">Esci</button></div>` : `<button class="btn" onclick="A.login()">Accedi e sincronizza</button>`}
   <button class="btn ghost" onclick="A.exportData()">Scarica backup</button>
   <label class="btn ghost" style="display:flex;align-items:center;justify-content:center;position:relative">Carica backup o file di import<input type="file" style="position:absolute;inset:0;opacity:0" onchange="A.importData(this)"></label>
+  <details class="card" style="padding:0 14px"><summary class="more-sum" style="min-height:46px;font-size:14px">Oppure incolla il testo di un viaggio</summary>
+    <div class="col" style="gap:10px;padding-bottom:14px"><textarea id="f_imp" class="inp" rows="4" style="height:auto;padding:12px;font-size:13px" placeholder="Incolla qui il testo che inizia con {"></textarea>
+    <button class="btn" style="height:46px;font-size:15px" onclick="A.importText()">Importa</button></div></details>
   <button class="btn ghost" onclick="A.addDemo()">Aggiungi viaggio di esempio</button>
   <div class="field"><label for="f_gkey">Chiave Google Maps</label>
     <div class="row"><input id="f_gkey" class="inp" value="${esc(gkey())}" placeholder="Incolla qui la chiave AIza…" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="chip" style="height:48px" onclick="A.saveKey()">Salva</button></div>
@@ -707,13 +710,16 @@ function exportData() {
 }
 function importData(input) {
   const f = input.files[0]; if (!f) return; const r = new FileReader();
-  r.onload = () => { try { const data = JSON.parse(r.result); const trips = data.trips || (data.trip ? [data.trip] : []);
+  r.onload = () => importText(r.result);
+  r.readAsText(f);
+}
+function importText(txt) {
+  { try { const data = JSON.parse(String(txt).trim().replace(/^[^{]*/, '').replace(/[^}]*$/, '')); const trips = data.trips || (data.trip ? [data.trip] : []);
       if (!trips.length) throw new Error('vuoto');
       const me = typeof Sync !== 'undefined' && Sync.me;
       trips.forEach((t) => { if (!t.id) t.id = uid(); migrate(t); if (me && !t.demo) { t.members = [...new Set([me.email, ...(t.members || [])])]; t.cloud = true; } const i = db.trips.findIndex((x) => x.id === t.id); if (i >= 0) db.trips[i] = t; else db.trips.push(t); });
       save(); closeSheet(); go('home'); toast(trips.length === 1 ? `Viaggio “${trips[0].name}” importato` : `${trips.length} viaggi caricati`);
-    } catch (e) { toast('File non valido'); } };
-  r.readAsText(f);
+    } catch (e) { toast('Testo non valido: copialo tutto, dalla prima { all\'ultima }'); } }
 }
 
 // ---------- allegati
@@ -769,6 +775,7 @@ window.A = {
     if (!confirm(shared ? 'Toglierti da questo viaggio? Per gli altri partecipanti resta com\'è.' : 'Eliminare tutto il viaggio? Non si può annullare.')) return;
     if (typeof cloudDelete === 'function') cloudDelete(t); db.trips = db.trips.filter((x) => x.id !== id); save(); closeSheet(); go('home'); },
   login: () => loginForm(),
+  importText: () => importText((document.getElementById('f_imp') || {}).value || ''),
   memAdd: () => { const v = val('f_mem').toLowerCase(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return toast('Scrivi un\'email valida');
     if (!draftMembers.includes(v)) draftMembers.push(v); $('#memWrap').innerHTML = membersBox(); toast('Aggiunto: salva il viaggio per condividerlo'); },
   memDel: (i) => { draftMembers.splice(i, 1); $('#memWrap').innerHTML = membersBox(); },
