@@ -311,6 +311,22 @@ function dayEntries(t, date) {
   timed.sort((a, b) => a.time.localeCompare(b.time));
   return { timed, untimed };
 }
+// itinerario del giorno: link Google Maps salvato (appunto o voce "Itinerario…"), altrimenti percorso tra le tappe con indirizzo
+const MAPS_RE = /https?:\/\/\S*(maps\.app\.goo\.gl|goo\.gl\/maps|google\.[a-z.]+\/maps)\S*/i;
+const isRouteNote = (txt) => /itinerari|percorso/i.test(txt || '') && MAPS_RE.test(txt || '');
+function dayRoute(t, day) {
+  const n = (t.notes || []).find((x) => x.date === day && isRouteNote(x.text));
+  if (n) return { url: n.text.match(MAPS_RE)[0], edit: `A.noteForm('${n.id}')`, saved: true };
+  const it = t.items.find((i) => i.date === day && /itinerari|percorso/i.test(i.title) && (MAPS_RE.test(i.link || '') || MAPS_RE.test(i.note || '')));
+  if (it) return { url: (MAPS_RE.test(it.link || '') ? it.link : it.note).match(MAPS_RE)[0], edit: `A.entryForm('${it.id}')`, saved: true, itemId: it.id };
+  const addr = (i) => (i.f && i.f.address) || '';
+  const stops = t.items.filter((i) => i.cat !== 'Alloggio' && i.date === day && i.time && addr(i)).sort((a, b) => a.time.localeCompare(b.time)).map(addr);
+  const home = staysOn(t, day).map(addr).find(Boolean) || t.items.filter((i) => i.cat === 'Alloggio' && i.endDate === day).map(addr).find(Boolean);
+  const pts = [...(home ? [home] : []), ...stops].filter((x, k, a) => x && x !== a[k - 1]);
+  if (pts.length < 2) return null;
+  const q = encodeURIComponent, mid = pts.slice(1, -1).slice(0, 9);
+  return { url: `https://www.google.com/maps/dir/?api=1&origin=${q(pts[0])}&destination=${q(pts[pts.length - 1])}${mid.length ? '&waypoints=' + mid.map(q).join('%7C') : ''}`, stops: pts.length };
+}
 const shortUrls = (txt) => esc(txt).replace(/https?:\/\/([^\s/]+)[^\s]*/g, (m, host) => `🔗 ${host.replace(/^www\./, '')}`);
 function noteRow(n) {
   return `<button class="qnote" onclick="A.noteForm('${n.id}')"><span class="qn-dot"></span><span class="qn-txt">${shortUrls(n.text)}</span><span class="qn-go">Completa ›</span></button>`;
@@ -327,8 +343,10 @@ function vDay(t) {
   let s0 = addDays(day, -2); if (s0 < t.start) s0 = t.start;
   let s1 = addDays(s0, 4); if (s1 > t.end) { s1 = t.end; s0 = addDays(s1, -4) < t.start ? t.start : addDays(s1, -4); }
   const strip = []; for (let x = s0; x <= s1; x = addDays(x, 1)) strip.push(x);
-  const { timed, untimed } = dayEntries(t, day);
-  const notes = (t.notes || []).filter((x) => x.date === day && !x.time);
+  const route = dayRoute(t, day);
+  const { timed, untimed: unt0 } = dayEntries(t, day);
+  const untimed = unt0.filter((e) => !(route && route.itemId === e.id));
+  const notes = (t.notes || []).filter((x) => x.date === day && !x.time && !isRouteNote(x.text));
   const tnotes = (t.notes || []).filter((x) => x.date === day && x.time);
   const H0 = calStart([...timed.map((e) => tmin(e.time)), ...tnotes.map((x) => tmin(x.time))]), H1 = 24, PX = 40, y = (m) => ((m - H0 * 60) / 60) * PX;
   const hours = Array.from({ length: H1 - H0 }, (_, i) => `<div class="hour" style="height:${PX}px"><span style="display:inline-block;padding-top:3px">${pad(H0 + i)}:00</span></div>`).join('');
@@ -354,7 +372,8 @@ function vDay(t) {
   return { fixed: `<div class="dayhead" style="margin-top:10px;grid-template-columns:repeat(${strip.length},minmax(0,1fr))">${strip.map((x) => { const X = parse(x);
     return `<button class="daybtn ${x === day ? 'on' : ''} ${x < d && x !== day ? 'past' : ''}" onclick="A.day('${x}')"><small>${GG[X.getDay()].toUpperCase()}</small><b>${X.getDate()}</b></button>`; }).join('')}</div>
   ${stays ? `<div class="col" style="gap:6px;margin-top:8px">${stays}</div>` : ''}
-  <button class="qadd" onclick="A.noteForm(null,'${day}')">${svg('plus', 18, 2.4)} Appunto veloce</button>`,
+  <div class="qrow"><button class="qadd" onclick="A.noteForm(null,'${day}')">${svg('plus', 18, 2.4)} Appunto veloce</button>
+  ${route ? `<a class="qroute" href="${esc(route.url)}" target="_blank" rel="noopener">${svg('pin', 18)} ${route.saved ? 'Itinerario' : 'Percorso'}</a>${route.edit ? `<button class="qroute-ed" aria-label="Modifica il link dell'itinerario" onclick="${route.edit}">${svg('edit', 16)}</button>` : ''}` : ''}</div>`,
   scroll: `${notes.length || unt ? `<div class="col" style="gap:6px;padding-top:8px">${notes.map(noteRow).join('')}${unt}</div>` : ''}
   ${!timed.length && !tnotes.length && !notes.length && !untimed.length ? `<div class="dayempty">Niente in programma per questo giorno.<br>Tocca <b>+</b> per aggiungere una prenotazione o <b>Appunto veloce</b> per segnarti un'idea.</div>` : ''}
   <div class="timeline" style="margin-top:8px">${hours}${evs}${nevs}${now}</div><div style="height:24px"></div>

@@ -1,5 +1,5 @@
 // NEMO — service worker: l'app si apre subito anche senza rete o con rete debole
-const CACHE = 'nemo-v21';
+const CACHE = 'nemo-v22';
 const FILES = ['./', './index.html', './style.css', './app.js', './sync.js', './manifest.webmanifest',
   './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
 // file esterni che servono anche offline: caratteri e programma di sincronizzazione
