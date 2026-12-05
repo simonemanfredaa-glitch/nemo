@@ -225,3 +225,7 @@ body.fixedview .qadd { min-height: 40px; }
 .qn-txt { flex: 1; min-width: 0; text-align: left; overflow-wrap: anywhere; line-height: 1.3; }
 .qn-go { flex-shrink: 0; font-size: 13px; font-weight: 700; white-space: nowrap; }
 .qn-dot { flex-shrink: 0; }
+/* fascia alloggio sempre su una riga */
+.band { align-items: center; white-space: nowrap; }
+.band b { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.band > span { flex-shrink: 0; }

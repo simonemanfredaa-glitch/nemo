@@ -315,6 +315,9 @@ const shortUrls = (txt) => esc(txt).replace(/https?:\/\/([^\s/]+)[^\s]*/g, (m, h
 function noteRow(n) {
   return `<button class="qnote" onclick="A.noteForm('${n.id}')"><span class="qn-dot"></span><span class="qn-txt">${shortUrls(n.text)}</span><span class="qn-go">Completa ›</span></button>`;
 }
+// schede che si sovrappongono: la successiva scende sotto la precedente
+function stackCards(cards) { let bottom = -1e9;
+  cards.sort((p, q) => p.top - q.top).forEach((c) => { if (c.top < bottom + 2) c.top = bottom + 2; bottom = c.top + c.h; }); return cards; }
 // il calendario parte alle 7, o prima se c'è qualcosa più presto
 const calStart = (mins, step) => { const m = Math.min(7 * 60, ...mins.filter((x) => x >= 0)); const h = Math.floor(m / 60); return step === 2 ? h - (h % 2) : h; };
 function vDay(t) {
@@ -333,18 +336,19 @@ function vDay(t) {
   let curId = null, nextId = null;
   if (isToday) timed.forEach((e) => { const a = tmin(e.time), b = tmin(e.endTime) || a + 60; if (a <= nm && nm < b && !curId) curId = e.id; if (a > nm && !nextId) nextId = e.id; });
   const targetId = curId || nextId || (!isToday && timed.length ? timed[0].id : null);
-  const evs = timed.map((e) => { const a = tmin(e.time), b = Math.max(tmin(e.endTime) || a + 60, a + 30);
+  const evs0 = timed.map((e) => { const a = tmin(e.time), b = Math.max(tmin(e.endTime) || a + 60, a + 30);
     const cur = e.id === curId, nx = !curId && e.id === nextId;
     const tag = cur ? '<span class="badge" style="background:var(--ink);color:var(--paper)">ADESSO</span>' : nx ? '<span class="badge b-now">PROSSIMO</span>' : '';
     const stx = e.todo ? `;border:1.5px dashed ${CATS[e.cat].s};border-left:4px solid ${CATS[e.cat].s}` : e.paid ? `;box-shadow:inset 0 0 0 1.5px ${CATS[e.cat].s}` : '';
     const extra = cur ? ';outline:2px solid var(--ink);box-shadow:0 6px 18px rgba(31,42,68,.18);z-index:3' : nx ? ';outline:2px solid var(--ink);z-index:3' : '';
     const st = e.paid ? '<i class="ev-ok">✓</i>' : '';
-    return `<button class="ev" ${e.id === targetId ? 'data-target="1"' : ''} style="top:${y(a)}px;height:${Math.max(y(b) - y(a), 34)}px;background:${CATS[e.cat].bg};border-left-color:${CATS[e.cat].s}${stx}${isToday && b <= nm ? ';opacity:.6' : ''}${extra}" onclick="A.openEntry('${e.kind}','${e.id}')"><b>${esc(e.title)}</b>${st}<span>${e.time}${e.endTime ? '–' + e.endTime : ''}</span>${tag}</button>`; }).join('');
-  const nevs = tnotes.map((n) => { const a = tmin(n.time);
-    return `<button class="ev qn-ev" style="top:${y(a)}px;height:34px" onclick="A.noteForm('${n.id}')"><b>${shortUrls(n.text)}</b><span>${n.time}</span></button>`; }).join('');
+    const h = Math.max(y(b) - y(a), 34); return { top: y(a), h, html: (top) => `<button class="ev" ${e.id === targetId ? 'data-target="1"' : ''} style="top:${top}px;height:${h}px;background:${CATS[e.cat].bg};border-left-color:${CATS[e.cat].s}${stx}${isToday && b <= nm ? ';opacity:.6' : ''}${extra}" onclick="A.openEntry('${e.kind}','${e.id}')"><b>${esc(e.title)}</b>${st}<span>${e.time}${e.endTime ? '–' + e.endTime : ''}</span>${tag}</button>` }; });
+  const nevs0 = tnotes.map((n) => { const a = tmin(n.time);
+    return { top: y(a), h: 34, html: (top) => `<button class="ev qn-ev" style="top:${top}px;height:34px" onclick="A.noteForm('${n.id}')"><b>${shortUrls(n.text)}</b><span>${n.time}</span></button>` }; });
+  const evs = stackCards([...evs0, ...nevs0]).map((c) => c.html(c.top)).join(''), nevs = '';
   const now = isToday && nm >= H0 * 60 ? `<div class="nowline" style="top:${y(nm)}px"></div>` : '';
   const stays = staysOn(t, day).map((st) => { const last = addDays(day, 1) === st.endDate;
-    return `<div class="band" role="button" style="cursor:pointer" onclick="A.entryForm('${st.id}')"><b>${esc(st.title)}${st.status === 'pagato' ? ' <span style="color:var(--ok)">✓</span>' : st.status === 'da prenotare' ? ' <span class="wavy small">da prenotare</span>' : ''}</b><span>${last ? 'ultima notte · check-out domani' : 'notte ' + (diffDays(st.date, day) + 1) + ' di ' + diffDays(st.date, st.endDate || addDays(st.date, 1))}</span></div>`; }).join('');
+    return `<div class="band" role="button" style="cursor:pointer" onclick="A.entryForm('${st.id}')"><b>${esc(st.title)}${st.status === 'pagato' ? ' <span style="color:var(--ok)">✓</span>' : st.status === 'da prenotare' ? ' <span class="wavy small">da prenotare</span>' : ''}</b><span>${last ? 'ultima notte' : 'notte ' + (diffDays(st.date, day) + 1) + ' di ' + diffDays(st.date, st.endDate || addDays(st.date, 1))}</span></div>`; }).join('');
   const unt = untimed.length ? `<details class="card" ${ui.untOpen ? 'open' : ''} ontoggle="A.untToggle(this.open)"><summary class="between" style="padding:10px 14px;list-style:none;cursor:pointer;min-height:40px"><span class="small"><b>${untimed.length}</b> ${untimed.length === 1 ? 'voce' : 'voci'} senza orario</span><span class="unt-ch mut">${svg('chev', 16)}</span></summary>
     <div class="list">${untimed.map((e) => `<button class="between" style="width:100%;background:none;border:none;padding:9px 14px;text-align:left" onclick="A.entryForm('${e.id}')"><span class="row" style="gap:8px"><span class="dot" style="background:${CATS[e.cat].s}"></span><span style="font-size:14px">${esc(e.title)}${e.todo ? ' <span class="wavy small">da prenotare</span>' : ''}</span></span>${svg('chev', 16)}</button>`).join('')}</div></details>` : '';
   return { fixed: `<div class="dayhead" style="margin-top:10px;grid-template-columns:repeat(${strip.length},minmax(0,1fr))">${strip.map((x) => { const X = parse(x);
@@ -363,7 +367,7 @@ function vPeriod(t) {
   if (addDays(ui.pStart, N - 1) > t.end) ui.pStart = addDays(t.end, -(N - 1));
   const days = Array.from({ length: N }, (_, i) => addDays(ui.pStart, i));
   const TC = 30, cols = `${TC}px repeat(${N},minmax(0,1fr))`;
-  const H0 = calStart(days.flatMap((x) => [...dayEntries(t, x).timed.map((e) => tmin(e.time)), ...(t.notes || []).filter((n) => n.date === x && n.time).map((n) => tmin(n.time))]), 2), H1 = 24, PX = 26, y = (m) => ((m - H0 * 60) / 60) * PX;
+  const H0 = calStart(days.flatMap((x) => [...dayEntries(t, x).timed.map((e) => tmin(e.time)), ...(t.notes || []).filter((n) => n.date === x && n.time).map((n) => tmin(n.time))]), 2), H1 = 24, PX = 34, y = (m) => ((m - H0 * 60) / 60) * PX;
   const left = (i) => `calc(${TC}px + (100% - ${TC}px) * ${i} / ${N} + 1px)`, w = `calc((100% - ${TC}px) / ${N} - 2px)`;
   const headH = days.map((x) => { const X = parse(x), on = x === d;
     return `<button onclick="A.day('${x}',true)" style="height:44px;border:none;border-radius:8px;background:${on ? 'var(--ink)' : 'transparent'};color:${on ? 'var(--paper)' : x < d ? 'var(--mut)' : 'var(--ink)'};display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0"><span style="font-size:11px">${GG[X.getDay()].toUpperCase()}</span><b style="font-size:17px;line-height:1.1">${X.getDate()}</b></button>`; }).join('');
@@ -373,11 +377,14 @@ function vPeriod(t) {
     return `<div onclick="A.entryForm('${i.id}')" style="grid-column:${diffDays(days[0], a) + 2} / span ${diffDays(a, b) + 1};grid-row:1;margin:0 1px;background:var(--c-all);border-radius:5px;padding:4px 6px;font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer">${esc(i.title)}${i.status === 'pagato' ? ' ✓' : ''}</div>`; }).join('');
   const shade = days.map((x, i) => `<div style="position:absolute;top:0;height:${y(H1 * 60)}px;left:${left(i)};width:${w};background:${x < d ? 'rgba(31,42,68,.04)' : x === d ? 'rgba(244,207,107,.16)' : 'transparent'}"></div>`).join('');
   const lines = Array.from({ length: (H1 - H0) / 2 + 1 }, (_, k) => H0 + k * 2).map((h) => `<div style="position:absolute;left:0;right:0;top:${y(h * 60)}px;border-top:1px solid var(--line)"><span style="position:absolute;top:1px;font-size:10px;color:var(--mut)">${pad(h)}</span></div>`).join('');
-  const evs = days.map((x, i) => dayEntries(t, x).timed.map((e) => { const a = tmin(e.time), b = Math.max(tmin(e.endTime) || a + 60, a + 30);
+  const pcard = (i, top, hh, bg, bc, extra, click, title, time) => { const ln = hh < 44 ? 2 : Math.max(1, Math.floor((hh - 19) / 13));
+    return `<div class="pcol-ev" onclick="${click}" style="top:${top}px;height:${hh}px;left:${left(i)};width:${w};background:${bg};border-left-color:${bc}${extra}"><b style="-webkit-line-clamp:${ln}">${title}</b>${hh >= 44 ? `<div class="pt">${time}</div>` : ''}</div>`; };
+  const evs = days.map((x, i) => stackCards([...dayEntries(t, x).timed.map((e) => { const a = tmin(e.time), b = Math.max(tmin(e.endTime) || a + 60, a + 30);
     const stx = e.todo ? `;border:1.5px dashed ${CATS[e.cat].s};border-left:3px solid ${CATS[e.cat].s}` : e.paid ? `;box-shadow:inset 0 0 0 1.5px ${CATS[e.cat].s}` : '';
-    const hh = Math.max(y(b) - y(a), 30), ln = Math.max(1, Math.floor((hh - 19) / 13));
-    return `<div class="pcol-ev" onclick="A.openEntry('${e.kind}','${e.id}')" style="top:${y(a)}px;height:${hh}px;left:${left(i)};width:${w};background:${CATS[e.cat].bg};border-left-color:${CATS[e.cat].s}${stx}${x < d ? ';opacity:.6' : ''}"><b style="-webkit-line-clamp:${ln}">${esc(e.title)}</b><div class="pt">${e.time}${e.paid ? ' <span style="color:var(--ok);font-weight:700">✓</span>' : ''}</div></div>`; }).join('')).join('');
-  const nev = days.map((x, i) => (t.notes || []).filter((n) => n.date === x && n.time).map((n) => `<div class="pcol-ev" onclick="A.noteForm('${n.id}')" style="top:${y(tmin(n.time))}px;height:30px;left:${left(i)};width:${w};background:#FBEBC0;border-left-color:var(--hl)"><b style="-webkit-line-clamp:1">${shortUrls(n.text)}</b><div class="pt">${n.time}</div></div>`).join('')).join('');
+    const hh = Math.max(y(b) - y(a), 30);
+    return { top: y(a), h: hh, html: (top) => pcard(i, top, hh, CATS[e.cat].bg, CATS[e.cat].s, stx + (x < d ? ';opacity:.6' : ''), `A.openEntry('${e.kind}','${e.id}')`, esc(e.title), e.time + (e.paid ? ' <span style="color:var(--ok);font-weight:700">✓</span>' : '')) }; }),
+    ...(t.notes || []).filter((n) => n.date === x && n.time).map((n) => ({ top: y(tmin(n.time)), h: 30, html: (top) => pcard(i, top, 30, '#FBEBC0', 'var(--hl)', '', `A.noteForm('${n.id}')`, shortUrls(n.text), n.time) }))]).map((c) => c.html(c.top)).join('')).join('');
+  const nev = '';
   const nm = nowMin(), ti = days.indexOf(d);
   const now = ti >= 0 && nm >= H0 * 60 ? `<div style="position:absolute;top:${y(nm)}px;height:2px;left:${left(ti)};width:${w};background:var(--terra);z-index:8;pointer-events:none"></div>` : '';
   const canPrev = ui.pStart > t.start, canNext = addDays(ui.pStart, N - 1) < t.end;
