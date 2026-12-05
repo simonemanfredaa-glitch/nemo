@@ -406,7 +406,7 @@ function vSpese(t) {
     const pct = B ? Math.min(100, (v / B) * 100) : 100, over = B && v > B;
     return `<div class="col" style="gap:4px"><div class="between small"><span>${c}</span><span><b>${eur(v)}</b>${B ? ' / ' + eur0(B) : ' · <span class="wavy">fuori budget</span>'}${over ? ' · <span class="wavy">sforato</span>' : ''}</span></div>
       <div class="bar"><span style="width:${pct}%;background:${CATS[c].s}"></span></div></div>`; }).join('');
-  const all = t.items.filter((i) => num(i.price) > 0).sort((a, b) => (b.date + (b.time || '')).localeCompare(a.date + (a.time || '')));
+  const all = t.items.filter((i) => num(i.price) > 0).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
   const dates = [...new Set(all.map((e) => e.date))];
   const list = dates.map((x) => { const rows = all.filter((e) => e.date === x);
     const lbl = x === d ? 'Oggi · ' + fmtDay(x) : x === addDays(d, -1) ? 'Ieri · ' + fmtDay(x) : fmtDay(x);
