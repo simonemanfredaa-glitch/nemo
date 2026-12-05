@@ -709,8 +709,9 @@ function importData(input) {
   const f = input.files[0]; if (!f) return; const r = new FileReader();
   r.onload = () => { try { const data = JSON.parse(r.result); const trips = data.trips || (data.trip ? [data.trip] : []);
       if (!trips.length) throw new Error('vuoto');
-      trips.forEach((t) => { if (!t.id) t.id = uid(); migrate(t); const i = db.trips.findIndex((x) => x.id === t.id); if (i >= 0) db.trips[i] = t; else db.trips.push(t); });
-      save(); closeSheet(); go('home'); toast(`${trips.length} viaggi caricati`);
+      const me = typeof Sync !== 'undefined' && Sync.me;
+      trips.forEach((t) => { if (!t.id) t.id = uid(); migrate(t); if (me && !t.demo) { t.members = [...new Set([me.email, ...(t.members || [])])]; t.cloud = true; } const i = db.trips.findIndex((x) => x.id === t.id); if (i >= 0) db.trips[i] = t; else db.trips.push(t); });
+      save(); closeSheet(); go('home'); toast(trips.length === 1 ? `Viaggio “${trips[0].name}” importato` : `${trips.length} viaggi caricati`);
     } catch (e) { toast('File non valido'); } };
   r.readAsText(f);
 }
