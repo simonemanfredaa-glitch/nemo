@@ -156,7 +156,7 @@ details[open] .more-ic { transform: rotate(45deg); }
 .dayttl .serif { font-size: 19px; }
 .unt-ch { display: inline-flex; transition: transform .15s; }
 details[open] .unt-ch { transform: rotate(90deg); }
-body.fixedview { height: 100dvh; overflow: hidden; }
+body.fixedview { position: fixed; inset: 0; width: 100%; height: 100dvh; overflow: hidden; overscroll-behavior: none; }
 body.fixedview #app { height: 100dvh; display: flex; flex-direction: column; padding-bottom: calc(var(--safe-b) + 63px); }
 body.fixedview .fixtop { flex-shrink: 0; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
 body.fixedview .qadd { min-height: 40px; }

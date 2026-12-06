@@ -542,7 +542,12 @@ function vAssist(t) {
 function sheet(html) { const s = $('#sheet'); s.innerHTML = `<div class="panel" role="dialog" aria-modal="true"><div class="grab"></div>${html}</div>`; s.hidden = false;
   document.body.classList.add('lock'); const p = s.querySelector('.panel'); p.scrollTop = 0; requestAnimationFrame(() => { p.scrollTop = 0; });
   s.onclick = (e) => { if (e.target === s) closeSheet(); }; }
-function closeSheet() { const s = $('#sheet'); s.hidden = true; s.innerHTML = ''; document.body.classList.remove('lock'); }
+function closeSheet() { const s = $('#sheet'); s.hidden = true; s.innerHTML = ''; document.body.classList.remove('lock'); fixScroll(); }
+// iPhone: dopo la tastiera o la chiusura di un pannello la pagina può restare spostata in alto; la riportiamo al suo posto
+function fixScroll() { if (document.body.classList.contains('fixedview') && (window.scrollY || document.documentElement.scrollTop)) window.scrollTo(0, 0); }
+['resize', 'focusout', 'orientationchange', 'pageshow'].forEach((ev) => window.addEventListener(ev, () => setTimeout(fixScroll, 60)));
+if (window.visualViewport) window.visualViewport.addEventListener('resize', () => setTimeout(fixScroll, 60));
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(fixScroll, 60); });
 const val = (id) => { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
 const sheetHead = (title, saveFn) => `<div class="between"><button onclick="A.close()" style="background:none;border:none;color:var(--mut);min-height:44px;font-size:15px">${saveFn ? 'Annulla' : 'Chiudi'}</button><b class="serif" style="font-size:18px">${title}</b>${saveFn ? `<button onclick="${saveFn}" style="background:none;border:none;color:var(--terra);font-weight:700;min-height:44px;font-size:15px">Salva</button>` : '<span style="width:52px"></span>'}</div>`;
 const segH = (name, opts, cur) => `<div class="seg" data-seg="${name}" style="flex-wrap:wrap">${opts.map(([v, l]) => `<button type="button" class="${v === cur ? 'on' : ''}" data-v="${esc(v)}" onclick="A.seg(this)">${l}</button>`).join('')}</div>`;
