@@ -390,14 +390,16 @@ function attachPlace(sc) {
 function attachRouteBtn(el) {
   let t0 = null, x0 = 0, y0 = 0, long = false;
   const start = (x, y) => { long = false; x0 = x; y0 = y; clearTimeout(t0);
-    t0 = setTimeout(() => { long = true; el.classList.add('held'); if (navigator.vibrate) navigator.vibrate(12); A.routeForm(el.dataset.day); }, 500); };
+    t0 = setTimeout(() => { long = true; el.classList.add('held'); if (navigator.vibrate) navigator.vibrate(12); }, 500); };
+  const open = () => setTimeout(() => A.routeForm(el.dataset.day), 30);
   const move = (x, y) => { if (Math.abs(x - x0) > 12 || Math.abs(y - y0) > 12) clearTimeout(t0); };
   el.addEventListener('touchstart', (e) => { const p = e.touches[0]; start(p.clientX, p.clientY); }, { passive: true });
   el.addEventListener('touchmove', (e) => { const p = e.touches[0]; move(p.clientX, p.clientY); }, { passive: true });
-  el.addEventListener('touchend', (e) => { clearTimeout(t0); el.classList.remove('held'); if (long) e.preventDefault(); });
+  el.addEventListener('touchend', (e) => { clearTimeout(t0); el.classList.remove('held'); if (long) { e.preventDefault(); long = false; el.dataset.skip = Date.now(); open(); } });
+  el.addEventListener('touchcancel', () => { clearTimeout(t0); el.classList.remove('held'); long = false; });
   el.addEventListener('mousedown', (e) => start(e.clientX, e.clientY));
-  el.addEventListener('mouseup', () => clearTimeout(t0));
-  el.addEventListener('click', (e) => { e.preventDefault(); if (long) { long = false; return; } window.open(el.dataset.url, '_blank', 'noopener'); });
+  el.addEventListener('mouseup', () => { clearTimeout(t0); if (long) { long = false; el.dataset.skip = Date.now(); el.classList.remove('held'); open(); } });
+  el.addEventListener('click', (e) => { e.preventDefault(); if (Date.now() - (+el.dataset.skip || 0) < 800) return; window.open(el.dataset.url, '_blank', 'noopener'); });
 }
 function moveEntry(ref, a, dur, m) {
   const t = trip(ui.tripId), [kind, id] = ref.split(':');
@@ -630,7 +632,7 @@ function vAssist(t) {
 // ---------- fogli (form)
 function sheet(html) { const s = $('#sheet'); s.innerHTML = `<div class="panel" role="dialog" aria-modal="true"><div class="grab"></div>${html}</div>`; s.hidden = false;
   document.body.classList.add('lock'); const p = s.querySelector('.panel'); p.scrollTop = 0; requestAnimationFrame(() => { p.scrollTop = 0; });
-  s.onclick = (e) => { if (e.target === s) closeSheet(); }; }
+  const opened = Date.now(); s.onclick = (e) => { if (e.target === s && Date.now() - opened > 600) closeSheet(); }; }
 function closeSheet() { const s = $('#sheet'); s.hidden = true; s.innerHTML = ''; document.body.classList.remove('lock'); fixScroll(); }
 // iPhone: dopo la tastiera o la chiusura di un pannello la pagina può restare spostata in alto; la riportiamo al suo posto
 function fixScroll() { if (document.body.classList.contains('fixedview') && (window.scrollY || document.documentElement.scrollTop)) window.scrollTo(0, 0); }
