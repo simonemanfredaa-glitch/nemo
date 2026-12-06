@@ -251,3 +251,8 @@ body.fixedview .qadd { min-height: 40px; }
 .pgroup { background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--ink); }
 .pgroup .pt { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
 .pcol-ev { padding-top: 2px; padding-bottom: 2px; }
+/* schede brevi (senza orario di fine): una riga sottile */
+.ev.short { padding: 0 10px; align-items: center; }
+.ev.short b { font-size: 13px; line-height: 16px; }
+.ev.short > span { font-size: 11.5px; line-height: 16px; }
+.ev.short .badge { padding: 0 6px; font-size: 10px; line-height: 14px; }

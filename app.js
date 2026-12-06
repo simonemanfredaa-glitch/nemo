@@ -362,14 +362,14 @@ function vDay(t) {
   const untimed = unt0.filter((e) => !(route && route.itemId === e.id));
   const notes = (t.notes || []).filter((x) => x.date === day && !x.time && !(x.route || isRouteNote(x.text)));
   const tnotes = (t.notes || []).filter((x) => x.date === day && x.time);
-  const H0 = calStart([...timed.map((e) => tmin(e.time)), ...tnotes.map((x) => tmin(x.time))]), H1 = 24, PX = 40, y = (m) => ((m - H0 * 60) / 60) * PX;
+  const H0 = calStart([...timed.map((e) => tmin(e.time)), ...tnotes.map((x) => tmin(x.time))]), H1 = 24, PX = 60, y = (m) => ((m - H0 * 60) / 60) * PX;
   const hours = Array.from({ length: H1 - H0 }, (_, i) => `<div class="hour" style="height:${PX}px"><span style="display:inline-block;padding-top:3px">${pad(H0 + i)}:00</span></div>`).join('');
   const nm = nowMin(), isToday = day === d;
   let curId = null, nextId = null;
   if (isToday) timed.forEach((e) => { const a = tmin(e.time), b = tmin(e.endTime) || a + 60; if (a <= nm && nm < b && !curId) curId = e.id; if (a > nm && !nextId) nextId = e.id; });
   const targetId = curId || nextId || (!isToday && timed.length ? timed[0].id : null);
-  const MINH = 24, vis = (a, b) => Math.max(b, a + (MINH / PX) * 60);
-  const evs0 = timed.map((e) => { const a = tmin(e.time), b = Math.max(tmin(e.endTime) || a + 30, a + 15);
+  const MINH = 20, vis = (a, b) => Math.max(b, a + (MINH / PX) * 60);
+  const evs0 = timed.map((e) => { const a = tmin(e.time), b = Math.max(tmin(e.endTime) || a + 20, a + 15);
     const cur = e.id === curId, nx = !curId && e.id === nextId;
     const tag = cur ? '<span class="badge" style="background:var(--ink);color:var(--paper)">ADESSO</span>' : nx ? '<span class="badge b-now">PROSSIMO</span>' : '';
     const stx = e.todo ? `;border:1.5px dashed ${CATS[e.cat].s};border-left:4px solid ${CATS[e.cat].s}` : e.paid ? `;box-shadow:inset 0 0 0 1.5px ${CATS[e.cat].s}` : '';
@@ -377,7 +377,7 @@ function vDay(t) {
     const st = e.paid ? '<i class="ev-ok">✓</i>' : '';
     const bv = vis(a, b); return { a, b: bv, html: (pos, narrow, hh) => `<button class="ev${narrow ? ' narrow' : ''}${hh < 40 ? ' short' : ''}" ${e.id === targetId ? 'data-target="1"' : ''} style="top:${y(a)}px;height:${hh}px;${pos};background:${CATS[e.cat].bg};border-left-color:${CATS[e.cat].s}${stx}${isToday && b <= nm ? ';opacity:.6' : ''}${extra}" onclick="A.openEntry('${e.kind}','${e.id}')"><b>${esc(e.title)}</b>${st}<span>${e.time}${e.endTime ? '–' + e.endTime : ''}</span>${narrow ? '' : tag}</button>` }; });
   const nevs0 = tnotes.map((n) => { const a = tmin(n.time);
-    return { a, b: vis(a, a + 30), html: (pos, narrow, hh) => `<button class="ev qn-ev${narrow ? ' narrow' : ''}${hh < 40 ? ' short' : ''}" style="top:${y(a)}px;height:${hh}px;${pos}" onclick="A.noteForm('${n.id}')"><b>${shortUrls(n.text)}</b><span>${n.time}</span></button>` }; });
+    return { a, b: vis(a, a + 20), html: (pos, narrow, hh) => `<button class="ev qn-ev${narrow ? ' narrow' : ''}${hh < 40 ? ' short' : ''}" style="top:${y(a)}px;height:${hh}px;${pos}" onclick="A.noteForm('${n.id}')"><b>${shortUrls(n.text)}</b><span>${n.time}</span></button>` }; });
   const evs = layoutCols([...evs0, ...nevs0]).map((c) => c.html(`left:calc(48px + (100% - 48px) * ${c.col} / ${c.n});width:calc((100% - 48px) / ${c.n} - ${c.n > 1 ? 3 : 0}px);right:auto`, c.n > 1, y(c.b) - y(c.a) - 2)).join(''), nevs = '';
   const now = isToday && nm >= H0 * 60 ? `<div class="nowline" style="top:${y(nm)}px"></div>` : '';
   const stays = staysOn(t, day).map((st) => { const last = addDays(day, 1) === st.endDate;
