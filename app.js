@@ -672,9 +672,9 @@ function catFields(c, i) {
   const f = { ...(i?.f || {}), title: i?.title || '', date: i?.date || '', time: i?.time || '', endDate: i?.endDate || '', endTime: i?.endTime || '' };
   const rows = FIELDS[c].map(([k, l, type, ph]) => {
     if (type === 'kind') return `<div class="field"><label for="cf_${c}_kind">${l}</label><select id="cf_${c}_kind" data-k="kind" class="inp">${TRANSPORT_TYPES.map((x) => `<option ${x === (f.kind || 'Volo') ? 'selected' : ''}>${x}</option>`).join('')}</select></div>`;
-    if (type === 'slot') return `<div class="field full"><label>${l}</label><div class="slots" data-slots="${c}">${SLOTS.map(([v, lb]) => `<button type="button" class="${i?.slot === v && !i?.time ? 'on' : ''}" data-v="${v}" onclick="A.slotPick(this)">${lb}</button>`).join('')}</div></div>`;
+    if (type === 'slot') return `<div class="field full"><label for="cf_${c}_slot">Fascia (se non c'è un orario preciso)</label><select id="cf_${c}_slot" data-k="slot" class="inp" onchange="A.slotPick(this)"><option value="">Nessuna · voce senza orario</option>${SLOTS.map(([v, lb]) => `<option value="${v}" ${i?.slot === v && !i?.time ? 'selected' : ''}>${lb}</option>`).join('')}</select></div>`;
     const it = type === 'text' || type === 'tel' ? type : type;
-    return `<div class="field ${['title', 'address', 'baggage', 'host', 'seats'].includes(k) ? 'full' : ''}"><label for="cf_${c}_${k}">${l}</label><input id="cf_${c}_${k}" data-k="${k}" type="${it}" class="inp" value="${esc(f[k] || '')}" placeholder="${esc(ph || '')}"></div>`;
+    return `<div class="field ${['title', 'address', 'baggage', 'host'].includes(k) ? 'full' : ''}"><label for="cf_${c}_${k}">${l}</label><input id="cf_${c}_${k}" data-k="${k}" type="${it}" class="inp" value="${esc(f[k] || '')}" placeholder="${esc(ph || '')}"></div>`;
   }).join('');
   return `<div class="catblock grid2" data-cat="${c}" ${c === (i?.cat || ui.formCat) ? '' : 'hidden'}>${rows}</div>`;
 }
@@ -691,7 +691,7 @@ function entryForm(id) {
     <div class="field"><label for="f_amt">Importo €</label><input id="f_amt" class="inp" inputmode="decimal" placeholder="0,00" value="${i && i.price ? String(i.price).replace('.', ',') : ''}"></div>
     <div class="field"><label for="f_status">Stato</label><select id="f_status" class="inp">${STATUS.map(([v, l]) => `<option value="${v}" ${v === (ii.status || 'pagato') ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
     <div class="field"><label for="f_paid">Pagato da</label><select id="f_paid" class="inp">${t.people.map((p) => `<option ${p === (i?.paidBy || t.people[0]) ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></div>
-    ${t.people.length > 1 ? `<div class="field"><label for="f_split">Per chi</label><select id="f_split" class="inp" onchange="document.getElementById('splitPick').hidden = this.value === 'all'"><option value="all" ${split === 'all' ? 'selected' : ''}>${t.people.length === 2 ? 'Tutti e due · 50/50' : 'Tutti'}</option><option value="some" ${split === 'all' ? '' : 'selected'}>Solo alcuni…</option></select></div>` : '<span></span>'}
+    ${t.people.length > 1 ? `<div class="field"><label for="f_split">Per chi</label><select id="f_split" class="inp" onchange="document.getElementById('splitPick').hidden = this.value === 'all'"><option value="all" ${split === 'all' ? 'selected' : ''}>${t.people.length === 2 ? '50/50' : 'Tutti'}</option><option value="some" ${split === 'all' ? '' : 'selected'}>Solo alcuni…</option></select></div>` : '<span></span>'}
   </div>
   ${t.people.length > 1 ? `<div id="splitPick" ${split === 'all' ? 'hidden' : ''}>${multiH('splitp', t.people, split === 'all' ? [] : split)}</div>` : ''}
   <details class="card" style="padding:0 14px" ${i && (i.code || i.link || i.note || (i.files || []).length) ? 'open' : ''}><summary class="more-sum"><span class="more-ic">${svg('plus', 16, 2.4)}</span><span>Aggiungi dettagli</span><span class="mut" style="font-weight:400;font-size:13px">codice, link, foto, note</span></summary>
@@ -719,7 +719,7 @@ function saveEntry(id) {
   const t = trip(ui.tripId), c = ui.formCat, blk = document.querySelector(`.catblock[data-cat="${c}"]`);
   const g = (k) => { const el = blk.querySelector(`[data-k="${k}"]`); return el ? el.value.trim() : ''; };
   const f = {}; FIELDS[c].forEach(([k, , type]) => { if (type !== 'slot' && !['title', 'date', 'time', 'endDate', 'endTime'].includes(k)) f[k] = g(k); });
-  const slotBtn = blk.querySelector('.slots .on'), slot = g('time') ? '' : (slotBtn ? slotBtn.dataset.v : '');
+  const slot = g('time') ? '' : g('slot');
   ['placeId', 'mapsUrl', 'lat', 'lng'].forEach((k) => { if (blk.dataset[k]) f[k] = blk.dataset[k]; });
   let title = g('title');
   if (c === 'Trasporti') title = [f.kind && f.kind !== 'Taxi / altro' ? f.kind : '', f.from && f.to ? `${f.from} → ${f.to}` : f.from || f.to || '', f.company ? '· ' + f.company : ''].filter(Boolean).join(' ') || f.kind || 'Trasporto';
@@ -893,8 +893,8 @@ window.A = {
   tog: (b) => b.classList.toggle('on'),
   tripForm, saveTrip, entryForm, saveEntry, setCat, noteForm, saveNote, noteToEntry, todoForm, saveTodo, budgetForm, bcalc, saveBudget,
   settings, exportData, importData, addFiles, viewFile,
-  slotPick: (b) => { const on = b.classList.contains('on'); b.parentNode.querySelectorAll('button').forEach((x) => x.classList.remove('on')); if (!on) b.classList.add('on');
-    const blk = b.closest('.catblock'), tm = blk && blk.querySelector('[data-k="time"]'); if (!on && tm && tm.value) { tm.value = ''; toast('Ora tolta: la voce va nella fascia'); } },
+  slotPick: (sel) => { const blk = sel.closest('.catblock'), tm = blk && blk.querySelector('[data-k="time"]'), te = blk && blk.querySelector('[data-k="endTime"]');
+    if (sel.value && tm && tm.value) { tm.value = ''; if (te) te.value = ''; toast('Orario tolto: la voce va nella fascia'); } },
   rmFile: (i) => { draftFiles.splice(i, 1); refreshThumbs(); },
   saveKey: () => { const v = val('f_gkey'); try { if (v) localStorage.setItem(GKEY, v); else localStorage.removeItem(GKEY); } catch (e) {} mapsP = null; toast(v ? 'Chiave salvata' : 'Chiave rimossa'); settings(); },
   pplAdd: () => { draftPeople.push(''); document.getElementById('pplBox').innerHTML = pplRows(); const ins = document.querySelectorAll('#pplBox input'); ins[ins.length - 1].focus(); },
