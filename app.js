@@ -14,6 +14,9 @@ const CATS = {
 };
 const CAT_NAMES = Object.keys(CATS);
 const STATUS = [['da prenotare', 'Da prenotare'], ['prenotato', 'Prenotato'], ['pagato', 'Pagato']];
+// fasce per le voci senza orario preciso
+const SLOTS = [['mattina', 'Mattina', 8 * 60], ['pranzo', 'Pranzo', 12 * 60], ['pomeriggio', 'Pomeriggio', 14 * 60 + 30], ['sera', 'Sera', 19 * 60], ['giorno', 'Tutto il giorno', 0]];
+const slotOf = (k) => SLOTS.find((x) => x[0] === k);
 const TRANSPORT_TYPES = ['Volo', 'Treno', 'Traghetto', 'Bus', 'Auto a noleggio', 'Taxi / altro'];
 const GG = ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'];
 const GGL = ['Domenica', 'Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato'];
@@ -22,16 +25,16 @@ const MML = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'lugl
 
 // Campi specifici per categoria: [chiave, etichetta, tipo, segnaposto]
 const FIELDS = {
-  Trasporti: [['kind', 'Tipo', 'kind'], ['from', 'Da', 'text', 'Es. Milano MXP'], ['to', 'A', 'text', 'Es. Londra LTN'], ['company', 'Compagnia', 'text', 'Es. Wizz Air'],
-    ['number', 'N° volo / treno', 'text', 'Es. W6 1234'], ['date', 'Data partenza', 'date'], ['time', 'Ora partenza', 'time'], ['endDate', 'Data arrivo', 'date'], ['endTime', 'Ora arrivo', 'time'],
-    ['baggage', 'Bagaglio incluso', 'text', 'Es. zaino + trolley 10 kg'], ['seats', 'Posti', 'text', 'Es. 12A, 12B']],
+  Trasporti: [['kind', 'Tipo', 'kind'], ['number', 'N° volo / treno', 'text', 'Es. W6 1234'], ['from', 'Da', 'text', 'Es. Milano MXP'], ['to', 'A', 'text', 'Es. Londra LTN'],
+    ['date', 'Data partenza', 'date'], ['time', 'Ora partenza', 'time'], ['endDate', 'Data arrivo', 'date'], ['endTime', 'Ora arrivo', 'time'],
+    ['company', 'Compagnia', 'text', 'Es. Wizz Air'], ['seats', 'Posti', 'text', 'Es. 12A, 12B'], ['baggage', 'Bagaglio incluso', 'text', 'Es. zaino + trolley 10 kg']],
   Alloggio: [['title', 'Nome', 'text', 'Es. Hotel Kindred'], ['date', 'Check-in', 'date'], ['endDate', 'Check-out', 'date'], ['time', 'Orario check-in', 'time'],
-    ['cancel', 'Cancellazione gratuita entro', 'date'], ['address', 'Indirizzo', 'text', 'Per aprirlo in Maps'], ['host', 'Contatto host', 'text', 'Telefono o email']],
-  Cibo: [['title', 'Ristorante / cosa', 'text', 'Es. Time Out Market, pranzo…'], ['date', 'Data', 'date'], ['time', 'Ora', 'time'], ['guests', 'Persone', 'text', 'Es. 2'], ['phone', 'Telefono', 'tel', ''],
+    ['cancel', 'Cancellazione entro', 'date'], ['address', 'Indirizzo', 'text', 'Per aprirlo in Maps'], ['host', 'Contatto host', 'text', 'Telefono o email']],
+  Cibo: [['title', 'Ristorante / cosa', 'text', 'Es. Time Out Market, pranzo…'], ['date', 'Data', 'date'], ['time', 'Ora', 'time'], ['slot', 'Senza orario', 'slot'], ['guests', 'Persone', 'text', 'Es. 2'], ['phone', 'Telefono', 'tel', ''],
     ['address', 'Indirizzo', 'text', 'Per aprirlo in Maps']],
-  Esperienze: [['title', 'Nome', 'text', 'Es. Museo, tour, concerto'], ['date', 'Data', 'date'], ['time', 'Ora inizio', 'time'], ['endTime', 'Ora fine', 'time'],
-    ['tickets', 'N° biglietti', 'text', 'Es. 2'], ['address', 'Punto d\'incontro', 'text', 'Per aprirlo in Maps']],
-  Varie: [['title', 'Cosa', 'text', 'Es. SIM, souvenir, farmacia'], ['date', 'Data', 'date'], ['time', 'Ora (facoltativa)', 'time']],
+  Esperienze: [['title', 'Nome', 'text', 'Es. Museo, tour, concerto'], ['date', 'Data', 'date'], ['tickets', 'N° biglietti', 'text', 'Es. 2'], ['time', 'Ora inizio', 'time'], ['endTime', 'Ora fine', 'time'],
+    ['slot', 'Senza orario', 'slot'], ['address', 'Punto d\'incontro', 'text', 'Per aprirlo in Maps']],
+  Varie: [['title', 'Cosa', 'text', 'Es. SIM, souvenir, farmacia'], ['date', 'Data', 'date'], ['time', 'Ora (facoltativa)', 'time'], ['slot', 'Senza orario', 'slot']],
 };
 
 const ICONS = {
@@ -237,6 +240,7 @@ function render() {
   document.body.classList.toggle('fixedview', !!document.querySelector('.dayscroll'));
   tabbar(true);
   const sc = document.querySelector('.dayscroll');
+  if (sc) attachDrag(sc);
   if (sc) {
     if (ui.scrollNow || keep === null) { const tg = sc.querySelector('[data-target]') || sc.querySelector('.nowline') || sc.querySelector('.timeline');
       if (tg) sc.scrollTop = Math.max(0, tg.offsetTop - 56); }
@@ -302,14 +306,18 @@ function vViaggio(t) {
   return `<div class="fixtop">${top}${dv.fixed}</div><div class="dayscroll" data-day="${ui.day}" onscroll="A.dayScrolled(this)" ontouchstart="A.swS(event)" ontouchend="A.swE(event,'${t.id}')">${dv.scroll}</div>`;
 }
 function dayEntries(t, date) {
-  const timed = [], untimed = [];
-  t.items.filter((i) => i.cat !== 'Alloggio' && i.date === date).forEach((i) => {
+  const timed = [], untimed = [], allday = [], used = {};
+  t.items.map((i, k) => [i, k]).filter(([i]) => i.cat !== 'Alloggio' && i.date === date).sort((p, q) => (p[0].order ?? p[1]) - (q[0].order ?? q[1])).forEach(([i]) => {
     const e = { kind: 'item', id: i.id, title: i.title, time: i.time, endTime: i.endTime, cat: i.cat, price: i.price, todo: i.status === 'da prenotare', paid: i.status === 'pagato' };
-    (i.time ? timed : untimed).push(e);
+    if (i.time) timed.push(e);
+    else if (i.slot === 'giorno') allday.push(e);
+    else if (i.slot && slotOf(i.slot)) { const k = used[i.slot] = (used[i.slot] || 0) + 1, m = slotOf(i.slot)[2] + (k - 1) * 20;
+      Object.assign(e, { slot: i.slot, time: `${pad(Math.floor(m / 60))}:${pad(m % 60)}`, endTime: '' }); timed.push(e); }
+    else untimed.push(e);
   });
   (t.todos || []).filter((x) => x.date === date && x.time && !x.done).forEach((x) => timed.push({ kind: 'todo', id: x.id, title: x.text, time: x.time, cat: 'Varie', sub: 'to-do' }));
   timed.sort((a, b) => a.time.localeCompare(b.time));
-  return { timed, untimed };
+  return { timed, untimed, allday };
 }
 // itinerario del giorno: link Google Maps salvato (appunto o voce "Itinerario…"), altrimenti percorso tra le tappe con indirizzo
 const MAPS_RE = /https?:\/\/\S*(maps\.app\.goo\.gl|goo\.gl\/maps|google\.[a-z.]+\/maps)\S*/i;
@@ -331,6 +339,36 @@ function dayRoute(t, day) {
 const shortUrls = (txt) => esc(txt).replace(/https?:\/\/([^\s/]+)[^\s]*/g, (m, host) => `🔗 ${host.replace(/^www\./, '')}`);
 function noteRow(n) {
   return `<button class="qnote" onclick="A.noteForm('${n.id}')"><span class="qn-dot"></span><span class="qn-txt">${shortUrls(n.text)}</span><span class="qn-go">Completa ›</span></button>`;
+}
+// spostare una voce nel calendario: tieni premuto e trascina (nella vista Giorno 1 px = 1 minuto)
+const hhmm = (m) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
+function attachDrag(sc) {
+  let st = null;
+  sc.querySelectorAll('[data-drag]').forEach((el) => {
+    el.addEventListener('touchstart', (ev) => { const p = ev.touches[0];
+      st = { el, y0: p.clientY, x0: p.clientX, on: false, m: null };
+      st.timer = setTimeout(() => { if (!st || st.el !== el) return; st.on = true; el.classList.add('dragging'); el.dataset.lbl = hhmm(+el.dataset.a); if (navigator.vibrate) navigator.vibrate(12); }, 420); }, { passive: true });
+    el.addEventListener('touchmove', (ev) => { if (!st || st.el !== el) return; const p = ev.touches[0], dy = p.clientY - st.y0;
+      if (!st.on) { if (Math.abs(dy) > 8 || Math.abs(p.clientX - st.x0) > 8) { clearTimeout(st.timer); st = null; } return; }
+      ev.preventDefault();
+      const m = Math.min(23 * 60 + 55, Math.max(0, Math.round((+el.dataset.a + dy) / 5) * 5)); st.m = m;
+      el.style.transform = `translateY(${m - +el.dataset.a}px)`; el.dataset.lbl = hhmm(m); }, { passive: false });
+    const end = (ev) => { if (!st || st.el !== el) return; clearTimeout(st.timer);
+      if (st.on) { if (ev.cancelable) ev.preventDefault();
+        const stop = (e) => { e.stopPropagation(); e.preventDefault(); }; window.addEventListener('click', stop, true); setTimeout(() => window.removeEventListener('click', stop, true), 450);
+        if (st.m != null && st.m !== +el.dataset.a) moveEntry(el.dataset.drag, +el.dataset.a, +el.dataset.d, st.m); else { el.classList.remove('dragging'); el.style.transform = ''; } }
+      st = null; };
+    el.addEventListener('touchend', end); el.addEventListener('touchcancel', end);
+  });
+}
+function moveEntry(ref, a, dur, m) {
+  const t = trip(ui.tripId), [kind, id] = ref.split(':');
+  if (kind === 'item') { const it = t.items.find((x) => x.id === id); if (!it) return;
+    const keep = it.endTime && dur > 0 ? tmin(it.endTime) - tmin(it.time) : 0;
+    it.time = hhmm(m); it.slot = ''; if (keep > 0) it.endTime = hhmm(Math.min(23 * 60 + 59, m + keep)); }
+  else if (kind === 'note') { const n = (t.notes || []).find((x) => x.id === id); if (n) n.time = hhmm(m); }
+  else if (kind === 'todo') { const x = (t.todos || []).find((z) => z.id === id); if (x) x.time = hhmm(m); }
+  save(); render(); toast(`Spostata alle ${hhmm(m)}`);
 }
 // schede che si sovrappongono nel tempo: si affiancano in colonne (come Google Calendar), all'ora giusta
 function layoutCols(cards) {
@@ -358,7 +396,7 @@ function vDay(t) {
   let s1 = addDays(s0, 4); if (s1 > t.end) { s1 = t.end; s0 = addDays(s1, -4) < t.start ? t.start : addDays(s1, -4); }
   const strip = []; for (let x = s0; x <= s1; x = addDays(x, 1)) strip.push(x);
   const route = dayRoute(t, day);
-  const { timed, untimed: unt0 } = dayEntries(t, day);
+  const { timed, untimed: unt0, allday } = dayEntries(t, day);
   const untimed = unt0.filter((e) => !(route && route.itemId === e.id));
   const notes = (t.notes || []).filter((x) => x.date === day && !x.time && !(x.route || isRouteNote(x.text)));
   const tnotes = (t.notes || []).filter((x) => x.date === day && x.time);
@@ -375,18 +413,18 @@ function vDay(t) {
     const stx = e.todo ? `;border:1.5px dashed ${CATS[e.cat].s};border-left:4px solid ${CATS[e.cat].s}` : e.paid ? `;box-shadow:inset 0 0 0 1.5px ${CATS[e.cat].s}` : '';
     const extra = cur ? ';outline:2px solid var(--ink);box-shadow:0 6px 18px rgba(31,42,68,.18);z-index:3' : nx ? ';outline:2px solid var(--ink);z-index:3' : '';
     const st = e.paid ? '<i class="ev-ok">✓</i>' : '';
-    const bv = vis(a, b); return { a, b: bv, html: (pos, narrow, hh) => `<button class="ev${narrow ? ' narrow' : ''}${hh < 40 ? ' short' : ''}" ${e.id === targetId ? 'data-target="1"' : ''} style="top:${y(a)}px;height:${hh}px;${pos};background:${CATS[e.cat].bg};border-left-color:${CATS[e.cat].s}${stx}${isToday && b <= nm ? ';opacity:.6' : ''}${extra}" onclick="A.openEntry('${e.kind}','${e.id}')"><b>${esc(e.title)}</b>${st}<span>${e.time}${e.endTime ? '–' + e.endTime : ''}</span>${narrow ? '' : tag}</button>` }; });
+    const bv = vis(a, b); return { a, b: bv, html: (pos, narrow, hh) => `<button class="ev${narrow ? ' narrow' : ''}${hh < 40 ? ' short' : ''}${e.slot ? ' slotted' : ''}" data-drag="${e.kind}:${e.id}" data-a="${a}" data-d="${e.slot ? 0 : b - a}" ${e.id === targetId ? 'data-target="1"' : ''} style="top:${y(a)}px;height:${hh}px;${pos};background:${CATS[e.cat].bg};border-left-color:${CATS[e.cat].s}${stx}${isToday && b <= nm ? ';opacity:.6' : ''}${extra}" onclick="A.openEntry('${e.kind}','${e.id}')"><b>${esc(e.title)}</b>${st}<span>${e.slot ? slotOf(e.slot)[1].toLowerCase() : e.time + (e.endTime ? '–' + e.endTime : '')}</span>${narrow ? '' : tag}</button>` }; });
   const nevs0 = tnotes.map((n) => { const a = tmin(n.time);
-    return { a, b: vis(a, a + 20), html: (pos, narrow, hh) => `<button class="ev qn-ev${narrow ? ' narrow' : ''}${hh < 40 ? ' short' : ''}" style="top:${y(a)}px;height:${hh}px;${pos}" onclick="A.noteForm('${n.id}')"><b>${shortUrls(n.text)}</b><span>${n.time}</span></button>` }; });
+    return { a, b: vis(a, a + 20), html: (pos, narrow, hh) => `<button class="ev qn-ev${narrow ? ' narrow' : ''}${hh < 40 ? ' short' : ''}" data-drag="note:${n.id}" data-a="${a}" data-d="0" style="top:${y(a)}px;height:${hh}px;${pos}" onclick="A.noteForm('${n.id}')"><b>${shortUrls(n.text)}</b><span>${n.time}</span></button>` }; });
   const evs = layoutCols([...evs0, ...nevs0]).map((c) => c.html(`left:calc(48px + (100% - 48px) * ${c.col} / ${c.n});width:calc((100% - 48px) / ${c.n} - ${c.n > 1 ? 3 : 0}px);right:auto`, c.n > 1, y(c.b) - y(c.a) - 2)).join(''), nevs = '';
   const now = isToday && nm >= H0 * 60 ? `<div class="nowline" style="top:${y(nm)}px"></div>` : '';
   const stays = staysOn(t, day).map((st) => { const last = addDays(day, 1) === st.endDate;
     return `<div class="band" role="button" style="cursor:pointer" onclick="A.entryForm('${st.id}')"><b>${esc(st.title)}${st.status === 'pagato' ? ' <span style="color:var(--ok)">✓</span>' : st.status === 'da prenotare' ? ' <span class="wavy small">da prenotare</span>' : ''}</b><span>${last ? 'ultima notte' : 'notte ' + (diffDays(st.date, day) + 1) + ' di ' + diffDays(st.date, st.endDate || addDays(st.date, 1))}</span></div>`; }).join('');
-  const unt = untimed.length ? `<details class="card" ${ui.untOpen ? 'open' : ''} ontoggle="A.untToggle(this.open)"><summary class="between" style="padding:10px 14px;list-style:none;cursor:pointer;min-height:40px"><span class="small"><b>${untimed.length}</b> ${untimed.length === 1 ? 'voce' : 'voci'} senza orario</span><span class="unt-ch mut">${svg('chev', 16)}</span></summary>
-    <div class="list">${untimed.map((e) => `<button class="between" style="width:100%;background:none;border:none;padding:9px 14px;text-align:left" onclick="A.entryForm('${e.id}')"><span class="row" style="gap:8px"><span class="dot" style="background:${CATS[e.cat].s}"></span><span style="font-size:14px">${esc(e.title)}${e.todo ? ' <span class="wavy small">da prenotare</span>' : ''}</span></span>${svg('chev', 16)}</button>`).join('')}</div></details>` : '';
+  const unt = untimed.map((e) => `<button class="urow" onclick="A.entryForm('${e.id}')"><span class="dot" style="background:${CATS[e.cat].s}"></span><span class="qn-txt">${esc(e.title)}${e.todo ? ' <span class="wavy small">da prenotare</span>' : ''}</span><span class="qn-go">Senza orario ›</span></button>`).join('');
+  const alld = allday.map((e) => `<div class="band" role="button" style="cursor:pointer;background:${CATS[e.cat].bg}" onclick="A.entryForm('${e.id}')"><b>${esc(e.title)}${e.paid ? ' <span style="color:var(--ok)">✓</span>' : ''}</b><span>tutto il giorno</span></div>`).join('');
   return { fixed: `<div class="dayhead" style="margin-top:10px;grid-template-columns:repeat(${strip.length},minmax(0,1fr))">${strip.map((x) => { const X = parse(x);
     return `<button class="daybtn ${x === day ? 'on' : ''} ${x < d && x !== day ? 'past' : ''}" onclick="A.day('${x}')"><small>${GG[X.getDay()].toUpperCase()}</small><b>${X.getDate()}</b></button>`; }).join('')}</div>
-  ${stays ? `<div class="col" style="gap:6px;margin-top:8px">${stays}</div>` : ''}
+  ${stays || alld ? `<div class="col" style="gap:6px;margin-top:8px">${stays}${alld}</div>` : ''}
   <div class="qrow"><button class="qadd" onclick="A.noteForm(null,'${day}')">${svg('plus', 18, 2.4)} Appunto veloce</button>
   ${route ? `<button class="qroute" data-url="${esc(route.url)}" data-day="${day}" onclick="A.routeTap(this)" ontouchstart="A.routeHold(this)" ontouchend="A.routeRel()" ontouchmove="A.routeRel()" oncontextmenu="return false">${svg('pin', 18)} ${route.saved ? 'Itinerario' : 'Percorso'}</button>`
     : `<button class="qroute ghost" onclick="A.routeForm('${day}')">${svg('pin', 18)} Itinerario</button>`}</div>`,
@@ -418,7 +456,7 @@ function vPeriod(t) {
   const evs = days.map((x, i) => layoutCols([...dayEntries(t, x).timed.map((e) => { const a = tmin(e.time), b = Math.max(tmin(e.endTime) || a + 30, a + 15);
     const stx = e.todo ? `;border:1.5px dashed ${CATS[e.cat].s};border-left:3px solid ${CATS[e.cat].s}` : e.paid ? `;box-shadow:inset 0 0 0 1.5px ${CATS[e.cat].s}` : '';
     const bv = Math.max(b, a + (22 / PX) * 60), hh = y(bv) - y(a) - 2;
-    return { a, b: bv, title: e.title, html: (c) => pcard(i, c, y(a), hh, CATS[e.cat].bg, CATS[e.cat].s, stx + (x < d ? ';opacity:.6' : ''), `A.openEntry('${e.kind}','${e.id}')`, esc(e.title), e.time + (e.paid ? ' <span style="color:var(--ok);font-weight:700">✓</span>' : '')) }; }),
+    return { a, b: bv, title: e.title, html: (c) => pcard(i, c, y(a), hh, CATS[e.cat].bg, CATS[e.cat].s, stx + (x < d ? ';opacity:.6' : ''), `A.openEntry('${e.kind}','${e.id}')`, esc(e.title), (e.slot ? slotOf(e.slot)[1].toLowerCase() : e.time) + (e.paid ? ' <span style="color:var(--ok);font-weight:700">✓</span>' : '')) }; }),
     ...(t.notes || []).filter((n) => n.date === x && n.time).map((n) => ({ a: tmin(n.time), b: tmin(n.time) + (22 / PX) * 60, title: n.text, html: (c) => pcard(i, c, y(tmin(n.time)), 20, '#FBEBC0', 'var(--hl)', '', `A.noteForm('${n.id}')`, shortUrls(n.text), n.time) }))]).reduce((out, c, k, all) => {
       if (c.n < 2) return out + c.html(c);
       if (all.findIndex((z) => z.cl === c.cl) !== k) return out; // gruppo già disegnato
@@ -601,7 +639,8 @@ function saveTrip(id) {
 function catFields(c, i) {
   const f = { ...(i?.f || {}), title: i?.title || '', date: i?.date || '', time: i?.time || '', endDate: i?.endDate || '', endTime: i?.endTime || '' };
   const rows = FIELDS[c].map(([k, l, type, ph]) => {
-    if (type === 'kind') return `<div class="field full"><label>${l}</label>${segH('kind_' + c, TRANSPORT_TYPES.map((x) => [x, x]), f.kind || 'Volo')}</div>`;
+    if (type === 'kind') return `<div class="field"><label for="cf_${c}_kind">${l}</label><select id="cf_${c}_kind" data-k="kind" class="inp">${TRANSPORT_TYPES.map((x) => `<option ${x === (f.kind || 'Volo') ? 'selected' : ''}>${x}</option>`).join('')}</select></div>`;
+    if (type === 'slot') return `<div class="field full"><label>${l}</label><div class="slots" data-slots="${c}">${SLOTS.map(([v, lb]) => `<button type="button" class="${i?.slot === v && !i?.time ? 'on' : ''}" data-v="${v}" onclick="A.slotPick(this)">${lb}</button>`).join('')}</div></div>`;
     const it = type === 'text' || type === 'tel' ? type : type;
     return `<div class="field ${['title', 'address', 'baggage', 'host', 'seats'].includes(k) ? 'full' : ''}"><label for="cf_${c}_${k}">${l}</label><input id="cf_${c}_${k}" data-k="${k}" type="${it}" class="inp" value="${esc(f[k] || '')}" placeholder="${esc(ph || '')}"></div>`;
   }).join('');
@@ -615,12 +654,14 @@ function entryForm(id) {
   const split = i ? i.split : 'all';
   sheet(`${sheetHead(i ? 'Modifica voce' : 'Nuova voce', `A.saveEntry('${id || ''}')`)}
   <div class="catrow">${CAT_NAMES.map((c) => `<button type="button" class="catchip ${c === ui.formCat ? 'on' : ''}" data-c="${c}" style="--cbg:${CATS[c].bg};--cs:${CATS[c].s}" onclick="A.setCat('${c}')">${svg(CATS[c].icon, 18)}<span>${c}</span></button>`).join('')}</div>
-  <div class="col" style="align-items:center;gap:0"><label class="lab" for="f_amt">Importo</label><input id="f_amt" class="amount" inputmode="decimal" placeholder="0,00 €" value="${i && i.price ? String(i.price).replace('.', ',') : ''}"></div>
   ${CAT_NAMES.map((c) => catFields(c, c === ui.formCat ? ii : { date: ii.date })).join('')}
-  <div class="field"><label>Stato</label>${segH('status', STATUS, ii.status || 'pagato')}</div>
-  <div class="field"><label>Pagato da</label>${segH('paid', t.people.map((p) => [p, p]), i?.paidBy || t.people[0])}</div>
-  ${t.people.length > 1 ? `<div class="field"><label>Per chi</label>${segH('splitmode', [['all', t.people.length === 2 ? '50/50' : 'Tutti'], ['some', 'Solo alcuni']], split === 'all' ? 'all' : 'some')}
-    <div id="splitPick" ${split === 'all' ? 'hidden' : ''} style="margin-top:6px">${multiH('splitp', t.people, split === 'all' ? [] : split)}</div></div>` : ''}
+  <div class="grid2">
+    <div class="field"><label for="f_amt">Importo €</label><input id="f_amt" class="inp" inputmode="decimal" placeholder="0,00" value="${i && i.price ? String(i.price).replace('.', ',') : ''}"></div>
+    <div class="field"><label for="f_status">Stato</label><select id="f_status" class="inp">${STATUS.map(([v, l]) => `<option value="${v}" ${v === (ii.status || 'pagato') ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+    <div class="field"><label for="f_paid">Pagato da</label><select id="f_paid" class="inp">${t.people.map((p) => `<option ${p === (i?.paidBy || t.people[0]) ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></div>
+    ${t.people.length > 1 ? `<div class="field"><label for="f_split">Per chi</label><select id="f_split" class="inp" onchange="document.getElementById('splitPick').hidden = this.value === 'all'"><option value="all" ${split === 'all' ? 'selected' : ''}>${t.people.length === 2 ? 'Tutti e due · 50/50' : 'Tutti'}</option><option value="some" ${split === 'all' ? '' : 'selected'}>Solo alcuni…</option></select></div>` : '<span></span>'}
+  </div>
+  ${t.people.length > 1 ? `<div id="splitPick" ${split === 'all' ? 'hidden' : ''}>${multiH('splitp', t.people, split === 'all' ? [] : split)}</div>` : ''}
   <details class="card" style="padding:0 14px" ${i && (i.code || i.link || i.note || (i.files || []).length) ? 'open' : ''}><summary class="more-sum"><span class="more-ic">${svg('plus', 16, 2.4)}</span><span>Aggiungi dettagli</span><span class="mut" style="font-weight:400;font-size:13px">codice, link, foto, note</span></summary>
     <div class="col" style="gap:12px;padding-bottom:14px">
       <div class="grid2"><div class="field"><label for="f_code">Codice conferma</label><input id="f_code" class="inp" value="${esc(i?.code || '')}"></div>
@@ -645,15 +686,16 @@ function setCat(c) {
 function saveEntry(id) {
   const t = trip(ui.tripId), c = ui.formCat, blk = document.querySelector(`.catblock[data-cat="${c}"]`);
   const g = (k) => { const el = blk.querySelector(`[data-k="${k}"]`); return el ? el.value.trim() : ''; };
-  const f = {}; FIELDS[c].forEach(([k, , type]) => { if (type === 'kind') f.kind = segVal('kind_' + c); else if (!['title', 'date', 'time', 'endDate', 'endTime'].includes(k)) f[k] = g(k); });
+  const f = {}; FIELDS[c].forEach(([k, , type]) => { if (type !== 'slot' && !['title', 'date', 'time', 'endDate', 'endTime'].includes(k)) f[k] = g(k); });
+  const slotBtn = blk.querySelector('.slots .on'), slot = g('time') ? '' : (slotBtn ? slotBtn.dataset.v : '');
   ['placeId', 'mapsUrl', 'lat', 'lng'].forEach((k) => { if (blk.dataset[k]) f[k] = blk.dataset[k]; });
   let title = g('title');
   if (c === 'Trasporti') title = [f.kind && f.kind !== 'Taxi / altro' ? f.kind : '', f.from && f.to ? `${f.from} → ${f.to}` : f.from || f.to || '', f.company ? '· ' + f.company : ''].filter(Boolean).join(' ') || f.kind || 'Trasporto';
   const price = numIn(val('f_amt'));
   if (!title) title = c === 'Cibo' ? 'Pasto' : c;
-  const mode = segVal('splitmode') || 'all'; let split = 'all';
+  const mode = val('f_split') || 'all'; let split = 'all';
   if (mode === 'some') { split = multiVal('splitp'); if (!split.length) return toast('Scegli per chi è la spesa'); if (split.length === t.people.length) split = 'all'; }
-  const o = { cat: c, title, price, status: segVal('status'), paidBy: segVal('paid') || t.people[0], split, date: g('date') || today(), time: g('time'), endDate: g('endDate'), endTime: g('endTime'),
+  const o = { cat: c, title, price, status: val('f_status') || 'pagato', paidBy: val('f_paid') || t.people[0], split, slot, date: g('date') || today(), time: g('time'), endDate: g('endDate'), endTime: g('endTime'),
     f, code: val('f_code'), link: val('f_link'), note: val('f_note'), files: draftFiles };
   if (c === 'Alloggio' && (!o.endDate || o.endDate <= o.date)) o.endDate = addDays(o.date, 1);
   if (c !== 'Alloggio' && o.endDate === o.date) o.endDate = '';
@@ -819,6 +861,8 @@ window.A = {
   tog: (b) => b.classList.toggle('on'),
   tripForm, saveTrip, entryForm, saveEntry, setCat, noteForm, saveNote, noteToEntry, todoForm, saveTodo, budgetForm, bcalc, saveBudget,
   settings, exportData, importData, addFiles, viewFile,
+  slotPick: (b) => { const on = b.classList.contains('on'); b.parentNode.querySelectorAll('button').forEach((x) => x.classList.remove('on')); if (!on) b.classList.add('on');
+    const blk = b.closest('.catblock'), tm = blk && blk.querySelector('[data-k="time"]'); if (!on && tm && tm.value) { tm.value = ''; toast('Ora tolta: la voce va nella fascia'); } },
   rmFile: (i) => { draftFiles.splice(i, 1); refreshThumbs(); },
   saveKey: () => { const v = val('f_gkey'); try { if (v) localStorage.setItem(GKEY, v); else localStorage.removeItem(GKEY); } catch (e) {} mapsP = null; toast(v ? 'Chiave salvata' : 'Chiave rimossa'); settings(); },
   pplAdd: () => { draftPeople.push(''); document.getElementById('pplBox').innerHTML = pplRows(); const ins = document.querySelectorAll('#pplBox input'); ins[ins.length - 1].focus(); },

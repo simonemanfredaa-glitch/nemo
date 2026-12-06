@@ -256,3 +256,24 @@ body.fixedview .qadd { min-height: 40px; }
 .ev.short b { font-size: 13px; line-height: 16px; }
 .ev.short > span { font-size: 11.5px; line-height: 16px; }
 .ev.short .badge { padding: 0 6px; font-size: 10px; line-height: 14px; }
+/* modulo voce più compatto */
+.sheet > .panel { gap: 10px; }
+.sheet .field { gap: 4px; }
+.sheet .field label { font-size: 11px; letter-spacing: 1px; }
+.sheet .inp { height: 44px; }
+.sheet .grid2 { gap: 8px 10px; }
+.sheet .catrow { margin-bottom: 2px; }
+select.inp { -webkit-appearance: none; appearance: none; font-size: 16px; color: var(--ink); padding-right: 34px;
+  background: var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%231F2A44' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center; }
+.slots { display: flex; flex-wrap: wrap; gap: 6px; }
+.slots button { height: 34px; padding: 0 12px; border-radius: 17px; border: 1px dashed #C9BEA6; background: var(--card); font-size: 14px; font-weight: 600; color: var(--ink); }
+.slots button.on { background: var(--ink); color: var(--paper); border-style: solid; border-color: var(--ink); }
+/* voci in fascia, voci senza orario, trascinamento */
+.ev { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.ev.slotted { border-left-style: dashed !important; background-image: repeating-linear-gradient(135deg, rgba(255,255,255,.35) 0 6px, transparent 6px 12px); }
+.ev.slotted > span { font-style: italic; }
+.ev.dragging { z-index: 9 !important; box-shadow: 0 10px 24px rgba(31,42,68,.3); opacity: .95; transition: none; }
+.ev.dragging::after { content: attr(data-lbl); position: absolute; right: 6px; top: 50%; transform: translateY(-50%); background: var(--ink); color: var(--paper); font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 10px; }
+.urow { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px 14px; border-radius: 12px; border: 1px dashed #C9BEA6; background: var(--card); text-align: left; font-size: 15px; color: var(--ink); }
+.urow .dot { width: 10px; height: 10px; border-radius: 5px; flex-shrink: 0; }
+.urow .qn-go { color: var(--mut); font-weight: 600; }
