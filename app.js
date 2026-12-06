@@ -240,7 +240,7 @@ function render() {
   document.body.classList.toggle('fixedview', !!document.querySelector('.dayscroll'));
   tabbar(true);
   const sc = document.querySelector('.dayscroll');
-  if (sc) attachDrag(sc);
+  if (sc) { attachDrag(sc); attachPlace(sc); }
   if (sc) {
     if (ui.scrollNow || keep === null) { const tg = sc.querySelector('[data-target]') || sc.querySelector('.nowline') || sc.querySelector('.timeline');
       if (tg) sc.scrollTop = Math.max(0, tg.offsetTop - 56); }
@@ -338,7 +338,7 @@ function dayRoute(t, day) {
 }
 const shortUrls = (txt) => esc(txt).replace(/https?:\/\/([^\s/]+)[^\s]*/g, (m, host) => `🔗 ${host.replace(/^www\./, '')}`);
 function noteRow(n) {
-  return `<button class="qnote" onclick="A.noteForm('${n.id}')"><span class="qn-dot"></span><span class="qn-txt">${shortUrls(n.text)}</span><span class="qn-go">Completa ›</span></button>`;
+  return `<button class="qnote" data-place="note:${n.id}" onclick="A.noteForm('${n.id}')"><span class="qn-dot"></span><span class="qn-txt">${shortUrls(n.text)}</span><span class="qn-go">Completa ›</span></button>`;
 }
 // spostare una voce nel calendario: tieni premuto e trascina (nella vista Giorno 1 px = 1 minuto)
 const hhmm = (m) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
@@ -361,15 +361,47 @@ function attachDrag(sc) {
     el.addEventListener('touchend', end); el.addEventListener('touchcancel', end);
   });
 }
+// righe senza orario e appunti: tieni premuto e trascina sul calendario per dare un orario
+function attachPlace(sc) {
+  let st = null, ghost = null;
+  const clear = () => { if (ghost) ghost.remove(); ghost = null; if (st) st.el.classList.remove('lifted'); };
+  sc.querySelectorAll('[data-place]').forEach((el) => {
+    el.addEventListener('touchstart', (ev) => { const p = ev.touches[0]; st = { el, x0: p.clientX, y0: p.clientY, on: false, m: null };
+      st.timer = setTimeout(() => { if (!st || st.el !== el) return; st.on = true; el.classList.add('lifted'); if (navigator.vibrate) navigator.vibrate(12);
+        const r = el.getBoundingClientRect(); ghost = el.cloneNode(true); ghost.className = el.className.replace(' lifted', '') + ' dragghost'; ghost.removeAttribute('onclick');
+        Object.assign(ghost.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', zIndex: 50, pointerEvents: 'none' }); document.body.appendChild(ghost); st.dy0 = st.y0 - r.top; }, 420); }, { passive: true });
+    el.addEventListener('touchmove', (ev) => { if (!st || st.el !== el) return; const p = ev.touches[0];
+      if (!st.on) { if (Math.abs(p.clientY - st.y0) > 8 || Math.abs(p.clientX - st.x0) > 8) { clearTimeout(st.timer); st = null; } return; }
+      ev.preventDefault(); ghost.style.top = (p.clientY - st.dy0) + 'px';
+      const tl = sc.querySelector('.timeline'), r = tl.getBoundingClientRect(), sr = sc.getBoundingClientRect();
+      if (p.clientY > sr.bottom - 40) sc.scrollTop += 12; else if (p.clientY < sr.top + 30 && sc.scrollTop > 0) sc.scrollTop -= 12;
+      const m = p.clientY - r.top >= 0 ? Math.min(23 * 60 + 55, +tl.dataset.h0 * 60 + Math.round((p.clientY - r.top) / 5) * 5) : null;
+      st.m = m; ghost.dataset.lbl = m == null ? 'trascina sul calendario' : hhmm(m); }, { passive: false });
+    const end = (ev) => { if (!st || st.el !== el) return; clearTimeout(st.timer);
+      if (st.on) { if (ev.cancelable) ev.preventDefault(); const stop = (e) => { e.stopPropagation(); e.preventDefault(); };
+        window.addEventListener('click', stop, true); setTimeout(() => window.removeEventListener('click', stop, true), 450);
+        const ref = el.dataset.place, m = st.m; clear(); if (m != null) moveEntry(ref, null, 0, m); }
+      st = null; };
+    el.addEventListener('touchend', end); el.addEventListener('touchcancel', () => { clearTimeout(st && st.timer); clear(); st = null; });
+  });
+}
 function moveEntry(ref, a, dur, m) {
   const t = trip(ui.tripId), [kind, id] = ref.split(':');
-  if (kind === 'item') { const it = t.items.find((x) => x.id === id); if (!it) return;
+  const obj = kind === 'item' ? t.items.find((x) => x.id === id) : kind === 'note' ? (t.notes || []).find((x) => x.id === id) : (t.todos || []).find((x) => x.id === id);
+  if (!obj) return; const before = { time: obj.time || '', endTime: obj.endTime || '', slot: obj.slot || '' };
+  if (kind === 'item') { const it = obj;
     const keep = it.endTime && dur > 0 ? tmin(it.endTime) - tmin(it.time) : 0;
     it.time = hhmm(m); it.slot = ''; if (keep > 0) it.endTime = hhmm(Math.min(23 * 60 + 59, m + keep)); }
   else if (kind === 'note') { const n = (t.notes || []).find((x) => x.id === id); if (n) n.time = hhmm(m); }
   else if (kind === 'todo') { const x = (t.todos || []).find((z) => z.id === id); if (x) x.time = hhmm(m); }
-  save(); render(); toast(`Spostata alle ${hhmm(m)}`);
+  save(); render();
+  toast(`Spostata alle ${hhmm(m)}`, 'Annulla', () => { Object.assign(obj, before); if (!before.slot) delete obj.slot; save(); render(); });
 }
+// durata stimata quando manca l'ora di fine (si ferma comunque all'inizio della voce dopo)
+const DUR = { Cibo: 60, Esperienze: 120, Trasporti: 30, Varie: 30 };
+function estEnd(list, e, a) { if (e.endTime && tmin(e.endTime) > a) return tmin(e.endTime); if (e.slot) return a + 20;
+  const next = list.map((x) => tmin(x.time)).filter((x) => x > a).sort((p, q) => p - q)[0];
+  return Math.max(a + 20, Math.min(a + (DUR[e.cat] || 30), next ?? 24 * 60)); }
 // schede che si sovrappongono nel tempo: si affiancano in colonne (come Google Calendar), all'ora giusta
 function layoutCols(cards) {
   cards.sort((p, q) => p.a - q.a || q.b - p.b);
@@ -407,7 +439,7 @@ function vDay(t) {
   if (isToday) timed.forEach((e) => { const a = tmin(e.time), b = tmin(e.endTime) || a + 60; if (a <= nm && nm < b && !curId) curId = e.id; if (a > nm && !nextId) nextId = e.id; });
   const targetId = curId || nextId || (!isToday && timed.length ? timed[0].id : null);
   const MINH = 20, vis = (a, b) => Math.max(b, a + (MINH / PX) * 60);
-  const evs0 = timed.map((e) => { const a = tmin(e.time), b = Math.max(tmin(e.endTime) || a + 20, a + 15);
+  const evs0 = timed.map((e) => { const a = tmin(e.time), b = estEnd([...timed, ...tnotes], e, a);
     const cur = e.id === curId, nx = !curId && e.id === nextId;
     const tag = cur ? '<span class="badge" style="background:var(--ink);color:var(--paper)">ADESSO</span>' : nx ? '<span class="badge b-now">PROSSIMO</span>' : '';
     const stx = e.todo ? `;border:1.5px dashed ${CATS[e.cat].s};border-left:4px solid ${CATS[e.cat].s}` : e.paid ? `;box-shadow:inset 0 0 0 1.5px ${CATS[e.cat].s}` : '';
@@ -420,7 +452,7 @@ function vDay(t) {
   const now = isToday && nm >= H0 * 60 ? `<div class="nowline" style="top:${y(nm)}px"></div>` : '';
   const stays = staysOn(t, day).map((st) => { const last = addDays(day, 1) === st.endDate;
     return `<div class="band" role="button" style="cursor:pointer" onclick="A.entryForm('${st.id}')"><b>${esc(st.title)}${st.status === 'pagato' ? ' <span style="color:var(--ok)">✓</span>' : st.status === 'da prenotare' ? ' <span class="wavy small">da prenotare</span>' : ''}</b><span>${last ? 'ultima notte' : 'notte ' + (diffDays(st.date, day) + 1) + ' di ' + diffDays(st.date, st.endDate || addDays(st.date, 1))}</span></div>`; }).join('');
-  const unt = untimed.map((e) => `<button class="urow" onclick="A.entryForm('${e.id}')"><span class="dot" style="background:${CATS[e.cat].s}"></span><span class="qn-txt">${esc(e.title)}${e.todo ? ' <span class="wavy small">da prenotare</span>' : ''}</span><span class="qn-go">Senza orario ›</span></button>`).join('');
+  const unt = untimed.map((e) => `<button class="urow" data-place="item:${e.id}" onclick="A.entryForm('${e.id}')"><span class="dot" style="background:${CATS[e.cat].s}"></span><span class="qn-txt">${esc(e.title)}${e.todo ? ' <span class="wavy small">da prenotare</span>' : ''}</span><span class="qn-go">Senza orario ›</span></button>`).join('');
   const alld = allday.map((e) => `<div class="band" role="button" style="cursor:pointer;background:${CATS[e.cat].bg}" onclick="A.entryForm('${e.id}')"><b>${esc(e.title)}${e.paid ? ' <span style="color:var(--ok)">✓</span>' : ''}</b><span>tutto il giorno</span></div>`).join('');
   return { fixed: `<div class="dayhead" style="margin-top:10px;grid-template-columns:repeat(${strip.length},minmax(0,1fr))">${strip.map((x) => { const X = parse(x);
     return `<button class="daybtn ${x === day ? 'on' : ''} ${x < d && x !== day ? 'past' : ''}" onclick="A.day('${x}')"><small>${GG[X.getDay()].toUpperCase()}</small><b>${X.getDate()}</b></button>`; }).join('')}</div>
@@ -430,7 +462,7 @@ function vDay(t) {
     : `<button class="qroute ghost" onclick="A.routeForm('${day}')">${svg('pin', 18)} Itinerario</button>`}</div>`,
   scroll: `${notes.length || unt ? `<div class="col" style="gap:6px;padding-top:8px">${notes.map(noteRow).join('')}${unt}</div>` : ''}
   ${!timed.length && !tnotes.length && !notes.length && !untimed.length ? `<div class="dayempty">Niente in programma per questo giorno.<br>Tocca <b>+</b> per aggiungere una prenotazione o <b>Appunto veloce</b> per segnarti un'idea.</div>` : ''}
-  <div class="timeline" style="margin-top:8px">${hours}${evs}${nevs}${now}</div><div style="height:24px"></div>
+  <div class="timeline" data-h0="${H0}" style="margin-top:8px">${hours}${evs}${nevs}${now}</div><div style="height:24px"></div>
   ${isToday && (targetId || now) ? `<button class="nowpill" hidden onclick="A.toNow()">${svg('down', 16, 2.2)} Adesso</button>` : ''}` };
 }
 function vPeriod(t) {
@@ -453,7 +485,7 @@ function vPeriod(t) {
   const pcard = (i, c, top, hh, bg, bc, extra, click, title, time) => { const ln = hh < 30 ? 1 : hh < 44 ? 2 : Math.max(1, Math.floor((hh - 19) / 13));
     return `<div class="pcol-ev" onclick="${click}" style="top:${top}px;height:${hh}px;left:${sub(i, c)};width:${subw(c)};background:${bg};border-left-color:${bc}${extra}"><b style="-webkit-line-clamp:${ln}">${title}</b>${hh >= 44 ? `<div class="pt">${time}</div>` : ''}</div>`; };
   const sub = (i, c) => c.n > 1 ? `calc(${left(i)} + ${w} * ${c.col} / ${c.n})` : left(i), subw = (c) => c.n > 1 ? `calc(${w} / ${c.n} - 2px)` : w;
-  const evs = days.map((x, i) => layoutCols([...dayEntries(t, x).timed.map((e) => { const a = tmin(e.time), b = Math.max(tmin(e.endTime) || a + 30, a + 15);
+  const evs = days.map((x, i) => layoutCols([...dayEntries(t, x).timed.map((e, _k, all) => { const a = tmin(e.time), b = estEnd(all, e, a);
     const stx = e.todo ? `;border:1.5px dashed ${CATS[e.cat].s};border-left:3px solid ${CATS[e.cat].s}` : e.paid ? `;box-shadow:inset 0 0 0 1.5px ${CATS[e.cat].s}` : '';
     const bv = Math.max(b, a + (22 / PX) * 60), hh = y(bv) - y(a) - 2;
     return { a, b: bv, title: e.title, html: (c) => pcard(i, c, y(a), hh, CATS[e.cat].bg, CATS[e.cat].s, stx + (x < d ? ';opacity:.6' : ''), `A.openEntry('${e.kind}','${e.id}')`, esc(e.title), (e.slot ? slotOf(e.slot)[1].toLowerCase() : e.time) + (e.paid ? ' <span style="color:var(--ok);font-weight:700">✓</span>' : '')) }; }),
