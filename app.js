@@ -314,11 +314,12 @@ function dayEntries(t, date) {
 // itinerario del giorno: link Google Maps salvato (appunto o voce "Itinerario…"), altrimenti percorso tra le tappe con indirizzo
 const MAPS_RE = /https?:\/\/\S*(maps\.app\.goo\.gl|goo\.gl\/maps|google\.[a-z.]+\/maps)\S*/i;
 const isRouteNote = (txt) => /itinerari|percorso/i.test(txt || '') && MAPS_RE.test(txt || '');
+const routeNote = (t, day) => (t.notes || []).find((x) => x.date === day && (x.route || isRouteNote(x.text)));
 function dayRoute(t, day) {
-  const n = (t.notes || []).find((x) => x.date === day && isRouteNote(x.text));
-  if (n) return { url: n.text.match(MAPS_RE)[0], edit: `A.noteForm('${n.id}')`, saved: true };
-  const it = t.items.find((i) => i.date === day && /itinerari|percorso/i.test(i.title) && (MAPS_RE.test(i.link || '') || MAPS_RE.test(i.note || '')));
-  if (it) return { url: (MAPS_RE.test(it.link || '') ? it.link : it.note).match(MAPS_RE)[0], edit: `A.entryForm('${it.id}')`, saved: true, itemId: it.id };
+  const n = routeNote(t, day), nu = n && (n.text.match(/https?:\/\/\S+/) || [])[0];
+  if (nu) return { url: nu, saved: true, name: n.text.replace(nu, '').replace(/[:\s·-]+$/, '').trim() };
+  const it = t.items.find((i) => i.date === day && (i.route || /itinerari|percorso/i.test(i.title)) && (MAPS_RE.test(i.link || '') || MAPS_RE.test(i.note || '')));
+  if (it) return { url: (MAPS_RE.test(it.link || '') ? it.link : it.note).match(MAPS_RE)[0], saved: true, itemId: it.id, name: it.title };
   const addr = (i) => (i.f && i.f.address) || '';
   const stops = t.items.filter((i) => i.cat !== 'Alloggio' && i.date === day && i.time && addr(i)).sort((a, b) => a.time.localeCompare(b.time)).map(addr);
   const home = staysOn(t, day).map(addr).find(Boolean) || t.items.filter((i) => i.cat === 'Alloggio' && i.endDate === day).map(addr).find(Boolean);
@@ -330,6 +331,19 @@ function dayRoute(t, day) {
 const shortUrls = (txt) => esc(txt).replace(/https?:\/\/([^\s/]+)[^\s]*/g, (m, host) => `🔗 ${host.replace(/^www\./, '')}`);
 function noteRow(n) {
   return `<button class="qnote" onclick="A.noteForm('${n.id}')"><span class="qn-dot"></span><span class="qn-txt">${shortUrls(n.text)}</span><span class="qn-go">Completa ›</span></button>`;
+}
+// schede che si sovrappongono nel tempo: si affiancano in colonne (come Google Calendar), all'ora giusta
+function layoutCols(cards) {
+  cards.sort((p, q) => p.a - q.a || q.b - p.b);
+  let cluster = [], end = -1, cl = 0;
+  const flush = () => { const n = Math.max(1, ...cluster.map((c) => c.col + 1)); cluster.forEach((c) => { c.n = n; c.cl = cl; }); cl++; cluster = []; };
+  cards.forEach((c) => {
+    if (cluster.length && c.a >= end) flush();
+    const cols = []; cluster.forEach((x) => { if (x.b > c.a) cols[x.col] = true; });
+    let k = 0; while (cols[k]) k++; c.col = k; cluster.push(c); end = Math.max(end, c.b);
+  });
+  if (cluster.length) flush();
+  return cards;
 }
 // schede che si sovrappongono: la successiva scende sotto la precedente
 function stackCards(cards) { let bottom = -1e9;
@@ -346,7 +360,7 @@ function vDay(t) {
   const route = dayRoute(t, day);
   const { timed, untimed: unt0 } = dayEntries(t, day);
   const untimed = unt0.filter((e) => !(route && route.itemId === e.id));
-  const notes = (t.notes || []).filter((x) => x.date === day && !x.time && !isRouteNote(x.text));
+  const notes = (t.notes || []).filter((x) => x.date === day && !x.time && !(x.route || isRouteNote(x.text)));
   const tnotes = (t.notes || []).filter((x) => x.date === day && x.time);
   const H0 = calStart([...timed.map((e) => tmin(e.time)), ...tnotes.map((x) => tmin(x.time))]), H1 = 24, PX = 40, y = (m) => ((m - H0 * 60) / 60) * PX;
   const hours = Array.from({ length: H1 - H0 }, (_, i) => `<div class="hour" style="height:${PX}px"><span style="display:inline-block;padding-top:3px">${pad(H0 + i)}:00</span></div>`).join('');
@@ -354,16 +368,17 @@ function vDay(t) {
   let curId = null, nextId = null;
   if (isToday) timed.forEach((e) => { const a = tmin(e.time), b = tmin(e.endTime) || a + 60; if (a <= nm && nm < b && !curId) curId = e.id; if (a > nm && !nextId) nextId = e.id; });
   const targetId = curId || nextId || (!isToday && timed.length ? timed[0].id : null);
-  const evs0 = timed.map((e) => { const a = tmin(e.time), b = Math.max(tmin(e.endTime) || a + 60, a + 30);
+  const MINH = 24, vis = (a, b) => Math.max(b, a + (MINH / PX) * 60);
+  const evs0 = timed.map((e) => { const a = tmin(e.time), b = Math.max(tmin(e.endTime) || a + 30, a + 15);
     const cur = e.id === curId, nx = !curId && e.id === nextId;
     const tag = cur ? '<span class="badge" style="background:var(--ink);color:var(--paper)">ADESSO</span>' : nx ? '<span class="badge b-now">PROSSIMO</span>' : '';
     const stx = e.todo ? `;border:1.5px dashed ${CATS[e.cat].s};border-left:4px solid ${CATS[e.cat].s}` : e.paid ? `;box-shadow:inset 0 0 0 1.5px ${CATS[e.cat].s}` : '';
     const extra = cur ? ';outline:2px solid var(--ink);box-shadow:0 6px 18px rgba(31,42,68,.18);z-index:3' : nx ? ';outline:2px solid var(--ink);z-index:3' : '';
     const st = e.paid ? '<i class="ev-ok">✓</i>' : '';
-    const h = Math.max(y(b) - y(a), 34); return { top: y(a), h, html: (top) => `<button class="ev" ${e.id === targetId ? 'data-target="1"' : ''} style="top:${top}px;height:${h}px;background:${CATS[e.cat].bg};border-left-color:${CATS[e.cat].s}${stx}${isToday && b <= nm ? ';opacity:.6' : ''}${extra}" onclick="A.openEntry('${e.kind}','${e.id}')"><b>${esc(e.title)}</b>${st}<span>${e.time}${e.endTime ? '–' + e.endTime : ''}</span>${tag}</button>` }; });
+    const bv = vis(a, b); return { a, b: bv, html: (pos, narrow, hh) => `<button class="ev${narrow ? ' narrow' : ''}${hh < 40 ? ' short' : ''}" ${e.id === targetId ? 'data-target="1"' : ''} style="top:${y(a)}px;height:${hh}px;${pos};background:${CATS[e.cat].bg};border-left-color:${CATS[e.cat].s}${stx}${isToday && b <= nm ? ';opacity:.6' : ''}${extra}" onclick="A.openEntry('${e.kind}','${e.id}')"><b>${esc(e.title)}</b>${st}<span>${e.time}${e.endTime ? '–' + e.endTime : ''}</span>${narrow ? '' : tag}</button>` }; });
   const nevs0 = tnotes.map((n) => { const a = tmin(n.time);
-    return { top: y(a), h: 34, html: (top) => `<button class="ev qn-ev" style="top:${top}px;height:34px" onclick="A.noteForm('${n.id}')"><b>${shortUrls(n.text)}</b><span>${n.time}</span></button>` }; });
-  const evs = stackCards([...evs0, ...nevs0]).map((c) => c.html(c.top)).join(''), nevs = '';
+    return { a, b: vis(a, a + 30), html: (pos, narrow, hh) => `<button class="ev qn-ev${narrow ? ' narrow' : ''}${hh < 40 ? ' short' : ''}" style="top:${y(a)}px;height:${hh}px;${pos}" onclick="A.noteForm('${n.id}')"><b>${shortUrls(n.text)}</b><span>${n.time}</span></button>` }; });
+  const evs = layoutCols([...evs0, ...nevs0]).map((c) => c.html(`left:calc(48px + (100% - 48px) * ${c.col} / ${c.n});width:calc((100% - 48px) / ${c.n} - ${c.n > 1 ? 3 : 0}px);right:auto`, c.n > 1, y(c.b) - y(c.a) - 2)).join(''), nevs = '';
   const now = isToday && nm >= H0 * 60 ? `<div class="nowline" style="top:${y(nm)}px"></div>` : '';
   const stays = staysOn(t, day).map((st) => { const last = addDays(day, 1) === st.endDate;
     return `<div class="band" role="button" style="cursor:pointer" onclick="A.entryForm('${st.id}')"><b>${esc(st.title)}${st.status === 'pagato' ? ' <span style="color:var(--ok)">✓</span>' : st.status === 'da prenotare' ? ' <span class="wavy small">da prenotare</span>' : ''}</b><span>${last ? 'ultima notte' : 'notte ' + (diffDays(st.date, day) + 1) + ' di ' + diffDays(st.date, st.endDate || addDays(st.date, 1))}</span></div>`; }).join('');
@@ -373,7 +388,8 @@ function vDay(t) {
     return `<button class="daybtn ${x === day ? 'on' : ''} ${x < d && x !== day ? 'past' : ''}" onclick="A.day('${x}')"><small>${GG[X.getDay()].toUpperCase()}</small><b>${X.getDate()}</b></button>`; }).join('')}</div>
   ${stays ? `<div class="col" style="gap:6px;margin-top:8px">${stays}</div>` : ''}
   <div class="qrow"><button class="qadd" onclick="A.noteForm(null,'${day}')">${svg('plus', 18, 2.4)} Appunto veloce</button>
-  ${route ? `<button class="qroute" data-url="${esc(route.url)}" data-edit="${route.edit ? esc(route.edit) : ''}" onclick="A.routeTap(this)" ontouchstart="A.routeHold(this)" ontouchend="A.routeRel()" ontouchmove="A.routeRel()" oncontextmenu="return false">${svg('pin', 18)} ${route.saved ? 'Itinerario' : 'Percorso'}</button>` : ''}</div>`,
+  ${route ? `<button class="qroute" data-url="${esc(route.url)}" data-day="${day}" onclick="A.routeTap(this)" ontouchstart="A.routeHold(this)" ontouchend="A.routeRel()" ontouchmove="A.routeRel()" oncontextmenu="return false">${svg('pin', 18)} ${route.saved ? 'Itinerario' : 'Percorso'}</button>`
+    : `<button class="qroute ghost" onclick="A.routeForm('${day}')">${svg('pin', 18)} Itinerario</button>`}</div>`,
   scroll: `${notes.length || unt ? `<div class="col" style="gap:6px;padding-top:8px">${notes.map(noteRow).join('')}${unt}</div>` : ''}
   ${!timed.length && !tnotes.length && !notes.length && !untimed.length ? `<div class="dayempty">Niente in programma per questo giorno.<br>Tocca <b>+</b> per aggiungere una prenotazione o <b>Appunto veloce</b> per segnarti un'idea.</div>` : ''}
   <div class="timeline" style="margin-top:8px">${hours}${evs}${nevs}${now}</div><div style="height:24px"></div>
@@ -396,13 +412,19 @@ function vPeriod(t) {
     return `<div onclick="A.entryForm('${i.id}')" style="grid-column:${diffDays(days[0], a) + 2} / span ${diffDays(a, b) + 1};grid-row:1;margin:0 1px;background:var(--c-all);border-radius:5px;padding:4px 6px;font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer">${esc(i.title)}${i.status === 'pagato' ? ' ✓' : ''}</div>`; }).join('');
   const shade = days.map((x, i) => `<div style="position:absolute;top:0;height:${y(H1 * 60)}px;left:${left(i)};width:${w};background:${x < d ? 'rgba(31,42,68,.04)' : x === d ? 'rgba(244,207,107,.16)' : 'transparent'}"></div>`).join('');
   const lines = Array.from({ length: (H1 - H0) / 2 + 1 }, (_, k) => H0 + k * 2).map((h) => `<div style="position:absolute;left:0;right:0;top:${y(h * 60)}px;border-top:1px solid var(--line)"><span style="position:absolute;top:1px;font-size:10px;color:var(--mut)">${pad(h)}</span></div>`).join('');
-  const pcard = (i, top, hh, bg, bc, extra, click, title, time) => { const ln = hh < 44 ? 2 : Math.max(1, Math.floor((hh - 19) / 13));
-    return `<div class="pcol-ev" onclick="${click}" style="top:${top}px;height:${hh}px;left:${left(i)};width:${w};background:${bg};border-left-color:${bc}${extra}"><b style="-webkit-line-clamp:${ln}">${title}</b>${hh >= 44 ? `<div class="pt">${time}</div>` : ''}</div>`; };
-  const evs = days.map((x, i) => stackCards([...dayEntries(t, x).timed.map((e) => { const a = tmin(e.time), b = Math.max(tmin(e.endTime) || a + 60, a + 30);
+  const pcard = (i, c, top, hh, bg, bc, extra, click, title, time) => { const ln = hh < 30 ? 1 : hh < 44 ? 2 : Math.max(1, Math.floor((hh - 19) / 13));
+    return `<div class="pcol-ev" onclick="${click}" style="top:${top}px;height:${hh}px;left:${sub(i, c)};width:${subw(c)};background:${bg};border-left-color:${bc}${extra}"><b style="-webkit-line-clamp:${ln}">${title}</b>${hh >= 44 ? `<div class="pt">${time}</div>` : ''}</div>`; };
+  const sub = (i, c) => c.n > 1 ? `calc(${left(i)} + ${w} * ${c.col} / ${c.n})` : left(i), subw = (c) => c.n > 1 ? `calc(${w} / ${c.n} - 2px)` : w;
+  const evs = days.map((x, i) => layoutCols([...dayEntries(t, x).timed.map((e) => { const a = tmin(e.time), b = Math.max(tmin(e.endTime) || a + 30, a + 15);
     const stx = e.todo ? `;border:1.5px dashed ${CATS[e.cat].s};border-left:3px solid ${CATS[e.cat].s}` : e.paid ? `;box-shadow:inset 0 0 0 1.5px ${CATS[e.cat].s}` : '';
-    const hh = Math.max(y(b) - y(a), 30);
-    return { top: y(a), h: hh, html: (top) => pcard(i, top, hh, CATS[e.cat].bg, CATS[e.cat].s, stx + (x < d ? ';opacity:.6' : ''), `A.openEntry('${e.kind}','${e.id}')`, esc(e.title), e.time + (e.paid ? ' <span style="color:var(--ok);font-weight:700">✓</span>' : '')) }; }),
-    ...(t.notes || []).filter((n) => n.date === x && n.time).map((n) => ({ top: y(tmin(n.time)), h: 30, html: (top) => pcard(i, top, 30, '#FBEBC0', 'var(--hl)', '', `A.noteForm('${n.id}')`, shortUrls(n.text), n.time) }))]).map((c) => c.html(c.top)).join('')).join('');
+    const bv = Math.max(b, a + (22 / PX) * 60), hh = y(bv) - y(a) - 2;
+    return { a, b: bv, title: e.title, html: (c) => pcard(i, c, y(a), hh, CATS[e.cat].bg, CATS[e.cat].s, stx + (x < d ? ';opacity:.6' : ''), `A.openEntry('${e.kind}','${e.id}')`, esc(e.title), e.time + (e.paid ? ' <span style="color:var(--ok);font-weight:700">✓</span>' : '')) }; }),
+    ...(t.notes || []).filter((n) => n.date === x && n.time).map((n) => ({ a: tmin(n.time), b: tmin(n.time) + (22 / PX) * 60, title: n.text, html: (c) => pcard(i, c, y(tmin(n.time)), 20, '#FBEBC0', 'var(--hl)', '', `A.noteForm('${n.id}')`, shortUrls(n.text), n.time) }))]).reduce((out, c, k, all) => {
+      if (c.n < 2) return out + c.html(c);
+      if (all.findIndex((z) => z.cl === c.cl) !== k) return out; // gruppo già disegnato
+      const g = all.filter((z) => z.cl === c.cl), a0 = Math.min(...g.map((z) => z.a)), b0 = Math.max(...g.map((z) => z.b));
+      return out + `<div class="pcol-ev pgroup" onclick="A.day('${x}');A.mode('giorno')" style="top:${y(a0)}px;height:${y(b0) - y(a0) - 2}px;left:${left(i)};width:${w}"><b style="-webkit-line-clamp:${Math.max(1, Math.floor((y(b0) - y(a0) - 18) / 13))}">${g.length} voci</b><div class="pt">${g.map((z) => esc(z.title || '')).join(' · ')}</div></div>`;
+    }, '')).join('');
   const nev = '';
   const nm = nowMin(), ti = days.indexOf(d);
   const now = ti >= 0 && nm >= H0 * 60 ? `<div style="position:absolute;top:${y(nm)}px;height:2px;left:${left(ti)};width:${w};background:var(--terra);z-index:8;pointer-events:none"></div>` : '';
@@ -806,7 +828,25 @@ window.A = {
     if (typeof cloudDelete === 'function') cloudDelete(t); db.trips = db.trips.filter((x) => x.id !== id); save(); closeSheet(); go('home'); },
   login: () => loginForm(),
   routeHold: (el) => { clearTimeout(ui.rh); ui.rhDone = false; if (!el.dataset.edit) return;
-    ui.rh = setTimeout(() => { ui.rhDone = true; if (navigator.vibrate) navigator.vibrate(10); new Function(el.dataset.edit)(); }, 550); },
+    ui.rh = setTimeout(() => { ui.rhDone = true; if (navigator.vibrate) navigator.vibrate(10); A.routeForm(el.dataset.day); }, 550); },
+  routeForm: (day) => { const t = trip(ui.tripId), r = dayRoute(t, day), D = parse(day);
+    const has = r && r.saved;
+    sheet(`${sheetHead('Itinerario del giorno', `A.routeSave('${day}')`)}
+    <div class="small mut">${GGL[D.getDay()]} ${D.getDate()} ${MML[D.getMonth()]} · in Google Maps crea il percorso, tocca Condividi e copia il link.</div>
+    <div class="field"><label for="f_rn">Nome</label><input id="f_rn" class="inp" value="${esc(has ? r.name || 'Itinerario del giorno' : 'Itinerario del giorno')}"></div>
+    <div class="field"><label for="f_rl">Link Google Maps</label><input id="f_rl" class="inp" type="url" inputmode="url" autocapitalize="off" value="${esc(has ? r.url : '')}" placeholder="https://maps.app.goo.gl/…"></div>
+    <button class="btn" onclick="A.routeSave('${day}')">Salva</button>
+    ${has ? `<button class="btn danger" onclick="A.routeDel('${day}')">Elimina itinerario</button>` : ''}`); },
+  routeSave: (day) => { const t = trip(ui.tripId), name = val('f_rn') || 'Itinerario del giorno', link = val('f_rl');
+    if (!/^https?:\/\//.test(link)) return toast('Incolla il link di Google Maps');
+    const r = dayRoute(t, day), n = routeNote(t, day);
+    if (r && r.itemId) { const it = t.items.find((i) => i.id === r.itemId); it.title = name; it.link = link; it.route = true; }
+    else if (n) { n.text = `${name}: ${link}`; n.route = true; }
+    else t.notes = (t.notes || []).concat([{ id: uid(), date: day, time: '', text: `${name}: ${link}`, route: true }]);
+    save(); closeSheet(); render(); toast('Itinerario salvato'); },
+  routeDel: (day) => { const t = trip(ui.tripId), r = dayRoute(t, day), n = routeNote(t, day);
+    if (r && r.itemId) t.items = t.items.filter((i) => i.id !== r.itemId); else if (n) t.notes = t.notes.filter((x) => x.id !== n.id);
+    save(); closeSheet(); render(); },
   routeRel: () => clearTimeout(ui.rh),
   routeTap: (el) => { if (ui.rhDone) { ui.rhDone = false; return; } window.open(el.dataset.url, '_blank', 'noopener'); },
   importText: () => importText((document.getElementById('f_imp') || {}).value || ''),

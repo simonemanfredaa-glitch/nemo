@@ -234,3 +234,20 @@ body.fixedview .qadd { min-height: 40px; }
 .qrow .qadd { margin-top: 0; flex: 1; }
 .qroute { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; border: none; flex-shrink: 0; display: flex; align-items: center; gap: 6px; padding: 0 14px; min-height: 44px; border-radius: 12px; background: var(--ink); color: var(--paper); font-weight: 700; font-size: 15px; text-decoration: none; }
 .qroute-ed { flex-shrink: 0; width: 44px; min-height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--mut); display: flex; align-items: center; justify-content: center; }
+/* schede del giorno: compatte e affiancabili */
+.ev.short { padding: 4px 10px; align-items: center; }
+.ev.short b { font-size: 13px; }
+.ev.narrow { flex-direction: column; gap: 0; padding: 4px 7px; }
+.ev.narrow b { font-size: 12.5px; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.2; }
+.ev.narrow.short b { -webkit-line-clamp: 1; white-space: nowrap; display: block; }
+.ev.narrow > span { font-size: 11px; line-height: 14px; }
+.ev.narrow .ev-ok { display: none; }
+.ev.narrow.short > span { display: none; }
+.qroute.ghost { background: var(--card); color: var(--ink); border: 1px solid var(--line); }
+.ev.narrow { align-items: stretch; text-align: left; }
+.ev.narrow b, .ev.short b { text-align: left; }
+.ev.narrow.short b { overflow: hidden; text-overflow: ellipsis; }
+.ev.short { padding-top: 2px; padding-bottom: 2px; }
+.pgroup { background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--ink); }
+.pgroup .pt { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
+.pcol-ev { padding-top: 2px; padding-bottom: 2px; }
