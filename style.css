@@ -285,3 +285,4 @@ select.inp { -webkit-appearance: none; appearance: none; font-size: 16px; color:
 /* importo con il colore della categoria */
 .inp.amt-cat { background: var(--cbg); border: 1.5px solid var(--cs); font-weight: 700; font-size: 17px; }
 .inp.amt-cat::placeholder { color: var(--ink); opacity: .45; font-weight: 600; }
+.qroute.held { transform: scale(.96); opacity: .85; }

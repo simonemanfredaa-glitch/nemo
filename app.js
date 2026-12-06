@@ -241,6 +241,7 @@ function render() {
   tabbar(true);
   const sc = document.querySelector('.dayscroll');
   if (sc) { attachDrag(sc); attachPlace(sc); }
+  const rb = document.querySelector('.qroute[data-hold]'); if (rb) attachRouteBtn(rb);
   if (sc) {
     if (ui.scrollNow || keep === null) { const tg = sc.querySelector('[data-target]') || sc.querySelector('.nowline') || sc.querySelector('.timeline');
       if (tg) sc.scrollTop = Math.max(0, tg.offsetTop - 56); }
@@ -385,6 +386,19 @@ function attachPlace(sc) {
     el.addEventListener('touchend', end); el.addEventListener('touchcancel', () => { clearTimeout(st && st.timer); clear(); st = null; });
   });
 }
+// pulsante Itinerario: tocco = apre Google Maps, tieni premuto = modifica (tollera piccoli movimenti del dito)
+function attachRouteBtn(el) {
+  let t0 = null, x0 = 0, y0 = 0, long = false;
+  const start = (x, y) => { long = false; x0 = x; y0 = y; clearTimeout(t0);
+    t0 = setTimeout(() => { long = true; el.classList.add('held'); if (navigator.vibrate) navigator.vibrate(12); A.routeForm(el.dataset.day); }, 500); };
+  const move = (x, y) => { if (Math.abs(x - x0) > 12 || Math.abs(y - y0) > 12) clearTimeout(t0); };
+  el.addEventListener('touchstart', (e) => { const p = e.touches[0]; start(p.clientX, p.clientY); }, { passive: true });
+  el.addEventListener('touchmove', (e) => { const p = e.touches[0]; move(p.clientX, p.clientY); }, { passive: true });
+  el.addEventListener('touchend', (e) => { clearTimeout(t0); el.classList.remove('held'); if (long) e.preventDefault(); });
+  el.addEventListener('mousedown', (e) => start(e.clientX, e.clientY));
+  el.addEventListener('mouseup', () => clearTimeout(t0));
+  el.addEventListener('click', (e) => { e.preventDefault(); if (long) { long = false; return; } window.open(el.dataset.url, '_blank', 'noopener'); });
+}
 function moveEntry(ref, a, dur, m) {
   const t = trip(ui.tripId), [kind, id] = ref.split(':');
   const obj = kind === 'item' ? t.items.find((x) => x.id === id) : kind === 'note' ? (t.notes || []).find((x) => x.id === id) : (t.todos || []).find((x) => x.id === id);
@@ -458,7 +472,7 @@ function vDay(t) {
     return `<button class="daybtn ${x === day ? 'on' : ''} ${x < d && x !== day ? 'past' : ''}" onclick="A.day('${x}')"><small>${GG[X.getDay()].toUpperCase()}</small><b>${X.getDate()}</b></button>`; }).join('')}</div>
   ${stays || alld ? `<div class="col" style="gap:6px;margin-top:8px">${stays}${alld}</div>` : ''}
   <div class="qrow"><button class="qadd" onclick="A.noteForm(null,'${day}')">${svg('plus', 18, 2.4)} Appunto veloce</button>
-  ${route ? `<button class="qroute" data-url="${esc(route.url)}" data-day="${day}" onclick="A.routeTap(this)" ontouchstart="A.routeHold(this)" ontouchend="A.routeRel()" ontouchmove="A.routeRel()" oncontextmenu="return false">${svg('pin', 18)} ${route.saved ? 'Itinerario' : 'Percorso'}</button>`
+  ${route ? `<button class="qroute" data-url="${esc(route.url)}" data-day="${day}" data-hold="1" oncontextmenu="return false">${svg('pin', 18)} ${route.saved ? 'Itinerario' : 'Percorso'}</button>`
     : `<button class="qroute ghost" onclick="A.routeForm('${day}')">${svg('pin', 18)} Itinerario</button>`}</div>`,
   scroll: `${notes.length || unt ? `<div class="col" style="gap:6px;padding-top:8px">${notes.map(noteRow).join('')}${unt}</div>` : ''}
   ${!timed.length && !tnotes.length && !notes.length && !untimed.length ? `<div class="dayempty">Niente in programma per questo giorno.<br>Tocca <b>+</b> per aggiungere una prenotazione o <b>Appunto veloce</b> per segnarti un'idea.</div>` : ''}
