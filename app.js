@@ -227,7 +227,7 @@ const pplLabel = (t) => (t.people.length === 2 ? 'in due' : t.people.length === 
 function staysOn(t, date) { return t.items.filter((i) => i.cat === 'Alloggio' && i.date <= date && (i.endDate || addDays(i.date, 1)) > date); }
 
 // ---------- navigazione
-const ui = { view: 'home', tripId: null, tab: 'viaggio', day: null, mode: 'giorno', pStart: null };
+const ui = { view: 'home', tripId: null, tab: 'viaggio', day: null, mode: 'giorno', pStart: null, spOrder: (() => { try { return localStorage.getItem('nemo.spOrder') || 'aggiunte'; } catch (e) { return 'aggiunte'; } })() };
 function go(view, opts = {}) { Object.assign(ui, { view }, opts); window.scrollTo(0, 0); render(); }
 
 function render() {
@@ -525,13 +525,18 @@ function vSpese(t) {
     return `<div class="col" style="gap:4px"><div class="between small"><span>${c}</span><span><b>${eur(v)}</b>${B ? ' / ' + eur0(B) : ' · <span class="wavy">fuori budget</span>'}${over ? ' · <span class="wavy">sforato</span>' : ''}</span></div>
       <div class="bar"><span style="width:${pct}%;background:${CATS[c].s}"></span></div></div>`; }).join('');
   const all = t.items.filter((i) => num(i.price) > 0).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
+  const recent = ui.spOrder !== 'giorno';
+  const row = (e, withDate) => `<button class="between" style="width:100%;background:none;border:none;padding:10px 14px;text-align:left${e.status === 'da prenotare' ? ';opacity:.6' : ''}" onclick="A.entryForm('${e.id}')">
+      <span class="row" style="align-items:stretch"><span style="width:5px;border-radius:3px;background:${CATS[e.cat].s}"></span><span class="col" style="gap:1px"><b style="font-size:14px">${esc(e.title)}</b><span class="t2">${withDate ? fmtDay(e.date) + ' · ' : e.cat + ' · '}${esc(e.paidBy)} · ${e.split === 'all' ? (np === 2 ? '50/50' : 'divisa tra tutti') : 'solo ' + esc(e.split.join(', '))}${e.status === 'da prenotare' ? ' · da prenotare' : ''}</span></span></span>
+      <b style="font-size:14px;white-space:nowrap">${eur(e.price)}</b></button>`;
+  // ultime aggiunte: l'ordine dell'elenco è l'ordine di inserimento (le nuove in fondo), qui le mostriamo dalla più recente
+  const added = t.items.filter((i) => num(i.price) > 0).slice().reverse();
+  const orderSeg = all.length ? `<div class="seg slim" style="margin-top:14px"><button class="${recent ? 'on' : ''}" onclick="A.spOrder('aggiunte')">Ultime aggiunte</button><button class="${recent ? '' : 'on'}" onclick="A.spOrder('giorno')">Per giorno</button></div>` : '';
   const dates = [...new Set(all.map((e) => e.date))];
-  const list = dates.map((x) => { const rows = all.filter((e) => e.date === x);
+  const list = recent ? (added.length ? `<div class="card list">${added.map((e) => row(e, true)).join('')}</div>` : '') : dates.map((x) => { const rows = all.filter((e) => e.date === x);
     const lbl = x === d ? 'Oggi · ' + fmtDay(x) : x === addDays(d, -1) ? 'Ieri · ' + fmtDay(x) : fmtDay(x);
     return `<div class="between" style="margin-top:8px"><span class="lab">${lbl}</span><span class="small mut">${eur(rows.filter(isSpent).reduce((a, e) => a + num(e.price), 0))}</span></div>
-    <div class="card list">${rows.map((e) => `<button class="between" style="width:100%;background:none;border:none;padding:10px 14px;text-align:left${e.status === 'da prenotare' ? ';opacity:.6' : ''}" onclick="A.entryForm('${e.id}')">
-      <span class="row" style="align-items:stretch"><span style="width:5px;border-radius:3px;background:${CATS[e.cat].s}"></span><span class="col" style="gap:1px"><b style="font-size:14px">${esc(e.title)}</b><span class="t2">${e.cat} · ${esc(e.paidBy)} · ${e.split === 'all' ? (np === 2 ? '50/50' : 'divisa tra tutti') : 'solo ' + esc(e.split.join(', '))}${e.status === 'da prenotare' ? ' · da prenotare' : ''}</span></span></span>
-      <b style="font-size:14px;white-space:nowrap">${eur(e.price)}</b></button>`).join('')}</div>`; }).join('');
+    <div class="card list">${rows.map((e) => row(e, false)).join('')}</div>`; }).join('');
   return `${tripHead(t, 'Spese', plusBtn('A.entryForm()', 'Aggiungi voce'))}
   <div class="row" style="align-items:baseline;gap:8px;margin-top:10px"><span class="serif" style="font-size:34px">${eur(sp)}</span>${bt ? `<span class="mut">su ${eur0(bt)} di budget</span>` : ''}</div>
   <div class="small mut">${np > 1 ? eur(sp / np) + ' a testa · ' : ''}${t.people.join(', ')}${bt ? ' · ' + Math.round((sp / bt) * 100) + '% del budget' : ''}</div>${daily}
@@ -540,7 +545,7 @@ function vSpese(t) {
       <span class="lab">Budget per categoria</span><span class="row small" style="gap:4px">${Math.round((sp / bt) * 100)}% ${svg('chev', 16)}</span></summary>
       <div class="col" style="padding:0 16px 14px;gap:10px">${bars}<button class="btn ghost" style="height:40px" onclick="A.budgetForm()">Modifica budget</button></div></details>`
     : `<button onclick="A.budgetForm()" class="btn ghost" style="margin-top:14px;height:44px">Imposta un budget (facoltativo)</button>`}
-  <div class="col" style="gap:6px;margin-top:10px">${list || '<div class="empty">Ancora nessuna spesa. Tocca + per aggiungerne una.</div>'}</div>`;
+  ${orderSeg}<div class="col" style="gap:6px;margin-top:10px">${list || '<div class="empty">Ancora nessuna spesa. Tocca + per aggiungerne una.</div>'}</div>`;
 }
 
 // --- To-do
@@ -688,7 +693,7 @@ function entryForm(id) {
   <div class="catrow">${CAT_NAMES.map((c) => `<button type="button" class="catchip ${c === ui.formCat ? 'on' : ''}" data-c="${c}" style="--cbg:${CATS[c].bg};--cs:${CATS[c].s}" onclick="A.setCat('${c}')">${svg(CATS[c].icon, 18)}<span>${c}</span></button>`).join('')}</div>
   ${CAT_NAMES.map((c) => catFields(c, c === ui.formCat ? ii : { date: ii.date })).join('')}
   <div class="grid2">
-    <div class="field"><label for="f_amt">Importo €</label><input id="f_amt" class="inp" inputmode="decimal" placeholder="0,00" value="${i && i.price ? String(i.price).replace('.', ',') : ''}"></div>
+    <div class="field"><label for="f_amt">Importo €</label><input id="f_amt" class="inp amt-cat" style="--cbg:${CATS[ui.formCat].bg};--cs:${CATS[ui.formCat].s}" inputmode="decimal" placeholder="0,00" value="${i && i.price ? String(i.price).replace('.', ',') : ''}"></div>
     <div class="field"><label for="f_status">Stato</label><select id="f_status" class="inp">${STATUS.map(([v, l]) => `<option value="${v}" ${v === (ii.status || 'pagato') ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
     <div class="field"><label for="f_paid">Pagato da</label><select id="f_paid" class="inp">${t.people.map((p) => `<option ${p === (i?.paidBy || t.people[0]) ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></div>
     ${t.people.length > 1 ? `<div class="field"><label for="f_split">Per chi</label><select id="f_split" class="inp" onchange="document.getElementById('splitPick').hidden = this.value === 'all'"><option value="all" ${split === 'all' ? 'selected' : ''}>${t.people.length === 2 ? '50/50' : 'Tutti'}</option><option value="some" ${split === 'all' ? '' : 'selected'}>Solo alcuni…</option></select></div>` : '<span></span>'}
@@ -714,6 +719,7 @@ function setCat(c) {
   document.querySelectorAll('.catblock').forEach((b) => { b.hidden = b.dataset.cat !== c; });
   document.querySelectorAll('.catchip').forEach((b) => b.classList.toggle('on', b.dataset.c === c));
   ui.formCat = c; attachPlaces(next);
+  const am = document.getElementById('f_amt'); if (am) { am.style.setProperty('--cbg', CATS[c].bg); am.style.setProperty('--cs', CATS[c].s); }
 }
 function saveEntry(id) {
   const t = trip(ui.tripId), c = ui.formCat, blk = document.querySelector(`.catblock[data-cat="${c}"]`);
@@ -938,6 +944,7 @@ window.A = {
     const text = `Ti ho aggiunto a "${name}" su NEMO. Apri ${url} ed entra con il tuo account Google (la stessa email a cui ti ho invitato). Su iPhone: Condividi → Aggiungi alla schermata Home.`;
     if (navigator.share) navigator.share({ title: 'NEMO', text }).catch(() => {}); else { navigator.clipboard && navigator.clipboard.writeText(text); toast('Invito copiato'); } },
   budToggle: (o) => { ui.budOpen = o; },
+  spOrder: (o) => { ui.spOrder = o; try { localStorage.setItem('nemo.spOrder', o); } catch (e) {} render(); },
   aiAsk: async (q) => {
     const t = trip(ui.tripId), cfg = aiCfg(); q = (q || val('aiq')).trim(); if (!q || aiBusy || !t) return;
     t.chat = (t.chat || []).concat([{ role: 'user', content: q }]); save(); aiBusy = true; render(); window.scrollTo(0, document.body.scrollHeight);

@@ -282,3 +282,6 @@ select.inp { -webkit-appearance: none; appearance: none; font-size: 16px; color:
 .lifted { opacity: .35; }
 .dragghost { box-shadow: 0 12px 28px rgba(31,42,68,.3); }
 .dragghost::after { content: attr(data-lbl); position: absolute; right: 10px; top: -12px; background: var(--ink); color: var(--paper); font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 10px; }
+/* importo con il colore della categoria */
+.inp.amt-cat { background: var(--cbg); border: 1.5px solid var(--cs); font-weight: 700; font-size: 17px; }
+.inp.amt-cat::placeholder { color: var(--ink); opacity: .45; font-weight: 600; }
